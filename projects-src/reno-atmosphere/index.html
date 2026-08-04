@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="theme-color" content="#dceef0" />
+    <meta name="description" content="A live three-dimensional weather globe for a high-floor Bishan home." />
+    <title>Home weather globe · renovation</title>
+  </head>
+  <body>
+    <main id="app">
+      <div id="scene" aria-label="Interactive three-dimensional miniature of the neighbourhood with live wind and rain"></div>
+
+      <header class="topbar">
+        <a class="back" href="/reno/" aria-label="Back to renovation hub">← Fieldbook</a>
+        <div class="live-state" id="live-state"><i></i><span>Connecting</span></div>
+      </header>
+
+      <section class="intro" aria-labelledby="page-title">
+        <span class="kicker">Our little patch of sky</span>
+        <h1 id="page-title">Home weather globe</h1>
+        <p id="weather-story">Gathering the wind, rain and air around home…</p>
+      </section>
+
+      <section class="telemetry" aria-label="Live outdoor conditions">
+        <div class="metric"><span>Wind</span><b id="wind-value">—</b><em id="wind-speed">—</em></div>
+        <div class="metric"><span>Rain nearby</span><b id="rain-value">—</b><em>S217 · nearby gauge</em></div>
+        <div class="metric"><span>Air</span><b id="air-value">—</b><em id="air-band">Central region</em></div>
+        <div class="metric"><span>Today</span><b id="temp-value">—</b><em id="humidity-value">—</em></div>
+      </section>
+
+      <button class="world-label home-label" id="home-label" type="button"><i></i><b>Home</b><span id="home-label-detail">high-floor facade</span></button>
+      <button class="world-label depot-label" id="depot-label" type="button"><i></i><b>Train depot</b><span>NE exposure</span></button>
+      <button class="world-label station-label" id="station-label" type="button"><i></i><b>Rain gauge S217</b><span>0.30–0.40 km away</span></button>
+
+      <aside class="insight" aria-live="polite">
+        <span class="insight-kicker" id="insight-kicker">Window note</span>
+        <h2 id="window-call">Reading the sky…</h2>
+        <p id="window-reason">The recommendation combines wind direction, nearby rain and regional air quality.</p>
+        <div class="forecast" id="forecast"><span>Next 2 hours</span><b>Loading Bishan forecast…</b></div>
+      </aside>
+
+      <nav class="scene-controls" aria-label="Weather scene">
+        <div class="scenario-control" role="group" aria-label="Weather scenario">
+          <button class="scene-button active" type="button" data-scenario="live">Live</button>
+          <button class="scene-button" type="button" data-scenario="ne">NE breeze</button>
+          <button class="scene-button" type="button" data-scenario="sw">SW breeze</button>
+          <button class="scene-button" type="button" data-scenario="storm">Rain</button>
+          <button class="scene-button" type="button" data-scenario="calm">Still</button>
+        </div>
+        <button class="layer-toggle active" id="wind-toggle" type="button" aria-pressed="true">Wind trails</button>
+      </nav>
+
+      <div class="gesture-hint" id="gesture-hint">Drag to orbit · pinch to zoom · tap a label</div>
+
+      <details class="method-note">
+        <summary>What this globe knows</summary>
+        <p><b>Live:</b> NEA/data.gov.sg wind, rain, PSI, temperature, humidity and Bishan forecast. Wind comes from S109 about 2.9–3.1 km away; rain comes from S217 about 0.30–0.40 km away. <b>Derived:</b> facade bearings and high-floor context. <b>Illustrative:</b> the cute neighbourhood massing and pressure-driven airflow. It preserves orientation, not survey geometry, and is not indoor sensing or engineering CFD.</p>
+      </details>
+
+      <div class="loading" id="loading"><div class="orb"></div><span>Building the neighbourhood…</span></div>
+      <div class="webgl-fallback" id="webgl-fallback" hidden><b>The weather globe needs WebGL.</b><span>Your live recommendation is still shown above.</span></div>
+    </main>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>
