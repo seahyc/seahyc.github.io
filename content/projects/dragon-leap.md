@@ -1,6 +1,9 @@
 ---
 title: "龙跳墙 DragonLeap"
-slug: "dragon-leap"
+slug: "dragonleap"
+aliases:
+  - "/projects/dragon-leap/"
+  - "/making/dragon-leap/"
 visibility: public
 description: "Your own internet on your Mac, wherever you are. A menu bar app that routes through WireGuard routers you already own, keeps local traffic local in any country, suggests faster routes for you to approve, and gives AI agents a command line to check and steer the network."
 tech: ["Swift", "Network Extension", "WireGuard", "MCP"]
