@@ -118,9 +118,8 @@ jobs:
             --baseURL "${{ steps.pages.outputs.base_url }}/"
       - name: Publish standalone apps at canonical Making routes
         run: |
-          mkdir -p public/making/bishan-ridges-atmosphere public/making/family-road-book public/making/hand-walk public/making/retirement-planning
+          mkdir -p public/making/bishan-ridges-atmosphere public/making/hand-walk public/making/retirement-planning
           cp -R public/projects/bishan-ridges-atmosphere/. public/making/bishan-ridges-atmosphere/
-          cp -R public/projects/family-road-book/. public/making/family-road-book/
           cp -R .build/hand-walk/dist-public/. public/making/hand-walk/
           mkdir -p public/making/walking-meditation
           cp projects-src/walking-meditation/index.html public/making/walking-meditation/index.html
