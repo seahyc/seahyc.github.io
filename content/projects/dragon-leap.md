@@ -1,5 +1,5 @@
 ---
-title: "龙跳墙 DragonLeap"
+title: "DragonLeap"
 slug: "dragonleap"
 aliases:
   - "/projects/dragon-leap/"
@@ -11,14 +11,14 @@ github: "https://github.com/seahyc/dragon-leap"
 weight: -7
 date: 2026-12-17
 cover: "/images/making/dragonleap/hero.png"
-cover_alt: "龙跳墙 DragonLeap: the panel hanging from the 龙 in the menu bar, connected home through a relay, suggesting a faster direct route"
+cover_alt: "DragonLeap: the panel hanging from the 龙 in the menu bar, connected home through a relay, suggesting a faster direct route"
 ---
 
-I spend long stretches behind the Great Firewall, usually on hotel Wi-Fi, and my coding agents run requests that last for hours. One dropped connection throws away the whole request. So I built a menu bar app that sends my Mac's traffic home, through the router I already own, and checks that the tunnel is actually carrying traffic.
+I spend long stretches on hotel and café Wi-Fi, and my coding agents run requests that last for hours. One dropped connection throws away the whole request. So I built a menu bar app that sends my Mac's traffic home, through the router I already own, and checks that the tunnel is actually carrying traffic.
 
 ![The panel in five states: connected, one exit carried inside another (dark mode), the 外罩 layer chooser open with WARP on, a suggested shorter road, and an exit that stopped answering](/images/making/dragonleap/panels.png)
 
-It gives the Mac two roads. Sites hosted in the country you're in, like Meituan and AMAP in China, go straight out over the local network. Everything else goes through a WireGuard tunnel to your own router. There's nothing to rent and no account to make.
+It gives the Mac two roads. Sites hosted in the country you're in, like a local bank or a maps app, go straight out over the local network. Everything else goes through a WireGuard tunnel to your own router. There's nothing to rent and no account to make.
 
 ![Local sites go direct, everything else goes home through WireGuard](/images/making/dragonleap/how-it-works.png)
 
