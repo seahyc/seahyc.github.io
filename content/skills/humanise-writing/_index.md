@@ -6,7 +6,7 @@ skill_bundle: true
 
 <!-- Generated from seahyc/agent-skills. Do not edit here. -->
 
-One skill, two jobs. Part 1 defines a voice and how to write in it. Part 2 is how
+One skill, two jobs. Part 1 is how to write in a supplied voice. Part 2 is how
 to edit any text so it does not read as machine-written. When writing in a
 voice, draft with Part 1, then run Part 2 as the edit pass and gate. When
 editing someone else's text, use Part 2 alone, with a voice sample if one is
@@ -19,32 +19,17 @@ guide as packaged in [blader/humanizer](https://github.com/blader/humanizer)
 and a set of plain-speech, documentation and tone rules. Credit to those
 projects; see Sources and licences at the end.
 
-## Make it yours: the voice profile
+## Bring your own voice profile
 
-Part 1 ships with a default profile (below). To use your own voice, replace the
-"Voice profile" section with your traits and add 3 to 5 samples of your real
-writing under "Samples". A supplied sample always wins over every rule in this
-file.
+This skill holds no personal voice. A voice comes from a separate profile skill
+that lists the writer's traits and 3 to 5 samples of their real writing. For YC
+that is `yc-writing-style`: load it with this skill. A supplied sample always
+wins over every rule in this file. With no profile, write plainly in the
+register of the format (see the modes below) and say that no voice was applied.
 
 ---
 
 # Part 1: Writing in a voice
-
-## Voice profile (default, edit freely)
-
-A builder-and-operator voice. Concrete, curious, a narrator who is actually
-present.
-
-- **Experience before abstraction.** Reference specific people, books and
-  moments. Ground every generalisation in an example.
-- **Curiosity with humility.** "I think", "probably", "I'm not entirely sure",
-  only when meant. Admit mistakes plainly.
-- **A practitioner lens.** Distribution, hiring, unit economics and team
-  dynamics come up naturally, not as showing off.
-- **A particular place.** Keep the writer's regional and cultural context. Do
-  not universalise or default to an American frame.
-- **Introspection that does not wallow.** Reflect, admit confusion or failure,
-  then move on.
 
 ## Modes
 
@@ -148,19 +133,6 @@ not fit.
 - **Sam Kriss, "Child's Play", Harper's (2026).** Scenes built from specific
   objects, a narrator with a body and contradictions, the grandiose against the
   pathetic, moral weight that lands unstated.
-
-### Samples of the target register
-
-These show rhythm and plainness. Replace them with your own.
-
-On a lesson learned:
-> This is one of those lessons I have known about in the abstract, but recently gained a lot more definition on. [...] what really happened was that we cracked a scalable distribution channel. We found channel-model fit.
-
-On a product observation:
-> Unlike most voice agents, it doesn't just display a pulsing orb, but actually shows bold white text in point form that summarises the reply. This seemingly simple touch, to me, demonstrates a deep understanding of the user context and psychology.
-
-On a hiring mistake:
-> Almost immediately, problems cropped up. [...] Eventually, they became increasingly disconnected from the company they were so excited to join in the first place, disillusioned that they were unable to make many meaningful contributions.
 
 ## Format guidance
 
