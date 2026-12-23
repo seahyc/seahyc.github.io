@@ -85,7 +85,8 @@ for (const row of CPF_STANDARD_MALE_TABLE) {
   assert.ok(Math.abs(standardMalePayout(premiumAt70, 70) / row.payoutFrom70 - 1) <= 0.02, `RA ${row.raAt65} at 65, started at 70, should pay about ${row.payoutFrom70} a month`);
 }
 
-const today = new Date("2026-12-23T00:00:00+08:00");
+// The cash-flow model reads the clock itself, so ages here are counted from the same moment.
+const today = new Date();
 const bornYearsAgo = (years) => new Date(today.getTime() - years * 365.2425 * 24 * 3600 * 1000).toISOString().slice(0, 10);
 const plain = { ...profile, sex: "male", oa: 0, ma: 0, ra: 220_400, observedCpfPayout: 0, familyContributors: [] };
 const bare = { ...plan, cpfPlan: "standard", payoutStartAge: 65, oneOffTopup: 0, recurringTopupAnnual: 0 };
@@ -210,5 +211,87 @@ assert.equal(
   "a finished search is reused while the member tries plans, ages and top-ups",
 );
 assert.notEqual(decisionCacheKey(verdictProfile, verdictPlan), decisionCacheKey({ ...verdictProfile, bankCash: 1 }, verdictPlan), "a change in savings starts a new search");
+
+// --- Checks added after an independent review of the model ---
+const { cohortFullRetirementSum } = await import("../../static/projects/retirement-planning/policy/cpf-years.js");
+const { premiumForPayout } = await import("../../static/projects/retirement-planning/policy/cpf-life-plans.js");
+
+// A cash top-up leaves the bank once, and the bank then follows net cash flow.
+const saver = { ...womanAt63, bankCash: 150_000, oa: 40_000 };
+const noSupport = { ...bare, monthlySupport: 0 };
+const cashRun = runPlan(saver, { ...noSupport, oneOffTopup: 50_000, topupSource: "cash" });
+const [cash0, cash1, cash2] = cashRun.rows;
+assert.equal(cash0.ownTopup, 50_000, "the whole cash top-up is made");
+assert.equal(cash0.oaTransfer, 0, "a cash-only top-up takes nothing from the Ordinary Account (OA)");
+assert.ok(Math.abs(cash0.bank - 100_000) < 1, "the cash top-up has left the bank in the first year");
+assert.ok(cash1.bank > 0 && Math.abs(cash1.bank - (cash0.bank + cash0.netAnnual + cash0.bank * 0.02)) < 1, "and it leaves only once: the next year is last year plus net cash flow and interest");
+assert.ok(Math.abs(cash2.bank - (cash1.bank + cash1.netAnnual + cash1.bank * 0.02)) < 1, "the year after follows the same rule");
+
+// An OA transfer leaves the bank alone and comes off the OA.
+const oaRun = runPlan(saver, { ...noSupport, oneOffTopup: 30_000, topupSource: "oa-first" });
+const untouched = runPlan(saver, noSupport);
+assert.equal(oaRun.rows[0].oaTransfer, 30_000, "an OA-first top-up within the OA balance is all transfer");
+assert.ok(Math.abs(oaRun.rows[0].bank - untouched.rows[0].bank) < 1, "so the bank is not touched");
+assert.ok(untouched.rows[0].oa - oaRun.rows[0].oa >= 29_500, "and the OA is smaller by the amount moved");
+assert.ok(oaRun.rows[0].liquidAssets <= untouched.rows[0].liquidAssets - 29_500, "money moved into the RA is no longer spendable");
+assert.ok(oaRun.cpfInitialPayout > untouched.cpfInitialPayout + 100, "and it buys a higher payout");
+
+// OA savings are spendable only beyond what the cohort's retirement sum still needs.
+const shortOfSum = { ...womanAt63, ra: 100_000, oa: 80_000, propertyPledge: false };
+const locked = cohortFullRetirementSum(new Date(shortOfSum.birthDate).getFullYear()) - 100_000;
+assert.ok(locked > 50_000 && locked < 80_000, "this member is short of her retirement sum by less than her OA");
+const shortRow = runPlan(shortOfSum, noSupport).rows[0];
+assert.ok(Math.abs(shortRow.liquidAssets - (shortRow.bank + shortOfSum.marketAssets + shortRow.cpfInvestments + shortRow.oa - locked)) < 1, "the part of the OA that covers the shortfall is not counted as spendable");
+const pledgedRow = runPlan({ ...shortOfSum, propertyPledge: true }, noSupport).rows[0];
+assert.ok(pledgedRow.liquidAssets > shortRow.liquidAssets + 10_000, "a property pledge halves the sum to set aside and frees more of the OA");
+
+// Yearly top-ups stop once the cash is gone.
+const thin = { ...womanAt63, bankCash: 30_000, oa: 0, marketAssets: 0, cpfInvestments: 0 };
+const thinRun = runPlan(thin, { ...noSupport, recurringTopupAnnual: 10_000 });
+const dryIndex = thinRun.rows.findIndex((row, index) => index > 0 && row.bank <= 0);
+assert.ok(dryIndex > 0, "this member runs out of cash");
+assert.ok(thinRun.rows.slice(dryIndex).every((row) => row.ownTopup === 0), "and makes no top-up from cash she no longer has");
+
+// The member's own top-up is moved in full even when the family also tops up.
+const withFamily = runPlan(profile, { ...plan, oneOffTopup: 20_000, topupSource: "oa-first" });
+assert.ok(profile.oa + profile.bankCash >= 20_000 && withFamily.constraints.remainingErsRoom >= 20_000, "the default profile can afford this top-up");
+assert.equal(withFamily.rows[0].ownTopup, 20_000, "the amount chosen is the amount moved");
+
+// Already receiving payouts: a top-up now buys more payout, and the premium already
+// paid counts against the room left.
+const receivingTopup = buildCpfLedger({ ...receiving, bankCash: 100_000 }, { ...bare, oneOffTopup: 50_000, topupSource: "cash" }, 5, [], today);
+assert.ok(receivingTopup.rows[0].payoutMonthly > 1_400 + 150 && receivingTopup.rows[0].payoutMonthly < 1_400 + 300, `a $50,000 top-up while receiving adds about $200 a month, got ${Math.round(receivingTopup.rows[0].payoutMonthly - 1_400)}`);
+const premiumPaid = premiumForPayout("escalating", 1_400, 65, "female");
+assert.ok(Math.abs(estimatePlanPayout("escalating", premiumPaid, 65, "female") - 1_400) < 1, "the premium behind a payout is the payout formula run backwards");
+const receivingRoom = getCpfConstraints(receiving, bare).remainingErsRoom;
+assert.ok(Math.abs(receivingRoom - Math.max(0, resolveCpfYear(receiving.cpfCohortYear || getCurrentPolicyYear()).ers - premiumPaid)) < 1, "room under the Enhanced Retirement Sum is net of the premium already paid");
+
+// A member on the Basic plan keeps most of her RA, so she says payouts have begun.
+const basicReceiving = { ...womanAt63, birthDate: bornYearsAgo(68), ra: 180_000, observedCpfPayout: 1_100, observedCpfPlan: "basic", receivingCpfLife: true };
+const basicReceivingLedger = buildCpfLedger(basicReceiving, bare, 5, [], today);
+assert.equal(basicReceivingLedger.alreadyReceiving, true, "the profile says payouts have begun");
+assert.equal(basicReceivingLedger.rows[0].payoutMonthly, 1_100, "the Basic payout being received is used as it is");
+assert.ok(basicReceivingLedger.rows[0].ra > 180_000 * 1.04 - 1_100 * 12 - 1, "and no second annuity premium is taken from her RA");
+assert.equal(buildCpfLedger({ ...basicReceiving, receivingCpfLife: false }, bare, 5, [], today).alreadyReceiving, false, "without that answer a large RA reads as payouts not yet begun");
+
+// The search does not depend on the member's current settings.
+const otherSettings = analyseDecision(verdictProfile, { ...verdictPlan, cpfPlan: "escalating", payoutStartAge: 68, oneOffTopup: 33_000 }, { paths: 300 });
+assert.deepEqual(otherSettings.recommended.option, verdict.recommended.option, "the verdict is the same whatever plan, age and top-up are set");
+assert.equal(otherSettings.ranked.length, verdict.ranked.length, "and so is the list of strategies compared");
+// Partial top-ups are tried, not only all or nothing.
+const sizesTried = new Set(verdict.ranked.map((item) => item.option.oneOffTopup));
+assert.ok(sizesTried.size >= 6, `several top-up sizes are compared, got ${sizesTried.size}`);
+assert.ok([...sizesTried].some((size) => size > 0 && size < verdictProfile.oa * 0.6), "including part of the OA");
+assert.ok(verdict.ranked.some((item) => ![65, 67, 70].includes(item.option.payoutStartAge)), "and the years next to the leading start age");
+assert.ok(verdict.ranked.every((item) => Math.abs(item.oaUsed + item.cashUsed - item.option.oneOffTopup) < 1), "every top-up compared is moved in full");
+assert.equal(overspent.comparedLevelHolds, true, "the lower spending level is one the savings can carry");
+
+// When every strategy lasts, the payout at 90 decides: the ranking must use it.
+const comfortable = analyseDecision({ ...verdictProfile, basicSpendMonthly: 900, discretionarySpendAnnual: 0 }, verdictPlan, { paths: 300 });
+assert.ok(comfortable.ranked.every((item) => item.okOf100 >= 97), "at low spending every strategy lasts");
+const topFloor = Math.max(...comfortable.ranked.map((item) => item.payoutAt90Today));
+assert.ok(comfortable.recommended.payoutAt90Today >= topFloor * 0.98 - 1e-9, "so the recommended one has the highest payout at 90, within the tie margin");
+assert.equal(comfortable.recommended.option.cpfPlan, "escalating", "which is an Escalating plan");
+assert.ok(comfortable.recommended.option.oneOffTopup > 0, "with a top-up");
 
 console.log("retirement-planning verification passed");

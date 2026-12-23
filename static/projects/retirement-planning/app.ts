@@ -35,7 +35,8 @@ const FIELD_HELP: Record<string, string> = {
   ra: "RA (Retirement Account) is created at age 55 to fund CPF LIFE. Check My CPF > Account balances.",
   ma: "MA (MediSave Account) is your CPF medical savings bucket. Check My CPF > Account balances.",
   policyYear: "Leave this as 2026 unless your planner tells you to model a different CPF policy year.",
-  observedCpfPayout: "The monthly payout from 65 that the CPF app or website estimates for you, for the plan chosen in the next field, with today's balances. Every plan and start age is scaled to it. Leave 0 to use the model's own estimate.",
+  observedCpfPayout: "The monthly payout from 65 that the CPF app or website estimates for you, for the plan chosen in the next field, with today's balances. Every plan and start age is scaled to it. Leave 0 to use the model's own estimate. If payouts have already started, enter the payout received and answer Yes in the field after next.",
+  receivingCpfLife: "Yes once CPF LIFE payouts have started. The plan and the start age are then settled, and the figure entered is taken as the payout being received.",
   chronicConditions: "Search by everyday language. Examples: knee pain, sugar, memory, stroke, heart attack.",
   priorSeriousConditions: "Include previous major illnesses or events such as stroke, heart attack, cancer, or surgery-related long-term issues.",
   remainingErsRoom: "ERS is the Enhanced Retirement Sum, the maximum RA target used to maximize CPF LIFE payouts in the selected policy year.",
@@ -1304,7 +1305,7 @@ function sameStrategy(a: StrategyOption, b: StrategyOption): boolean {
 function strategyLabel(option: StrategyOption): string {
   const topup = option.oneOffTopup > 0
     ? t(`，先放 ${money(option.oneOffTopup)}`, `, ${money(option.oneOffTopup)} moved in`)
-    : t("，不再放钱", ", no top-up");
+    : t("，现在不放钱", ", nothing moved in now");
   return t(`${planNameLong(option.cpfPlan)}，${option.payoutStartAge} 岁${topup}`, `${planNameLong(option.cpfPlan)} from ${option.payoutStartAge}${topup}`);
 }
 
@@ -1356,12 +1357,28 @@ function renderVerdict(profile: ProfileData, plan: PlanData, alreadyReceiving = 
   // this card are for a lower, sustainable level, and the card says so first.
   const lowered = analysis.comparedAtSpendMonthly < analysis.spendNowMonthly - 1;
   const comparedAt = moneyRound(analysis.comparedAtSpendMonthly, 50);
-  const loweredNote = lowered
-    ? `<div class="rp-verdict-warning">${t(
+  if (lowered && !analysis.comparedLevelHolds) {
+    // Savings too thin for any strategy to last: ranking them would be comparing
+    // failures, so the card says that and stops.
+    return `
+      <section class="rp-verdict" id="rp-verdict">
+        <div class="rp-verdict-kicker">${t("结论", "The verdict")}</div>
+        <div class="rp-verdict-warning">${t(
+          `照现在的存款和每月 ${moneyRound(analysis.spendNowMonthly, 50)} 的开销，不管选哪个计划，钱在大多数未来里都不够用；就算每月只花 ${comparedAt} 也一样。选哪个终身入息计划改变不了这一点，请先在「资料与设置」核对存款和开销。`,
+          `With these savings and ${moneyRound(analysis.spendNowMonthly, 50)} a month of spending, the money runs short in most futures whichever plan is chosen, and it still does at ${comparedAt} a month. The choice of CPF LIFE plan cannot change that. Check the savings and spending entered under Profile & settings first.`,
+        )}</div>
+        <div class="rp-verdict-wait">${t(
+          `供参考：到 90 岁时每月入息最高的做法是「${strategyLabel(option)}」，第一个月 ${moneyRound(rec.firstPayout)}。`,
+          `For reference, the strategy that pays the most at 90 is: ${strategyLabel(option)}, starting at ${moneyRound(rec.firstPayout)} a month.`,
+        )}</div>
+      </section>`;
+  }
+  const loweredNote = !lowered
+    ? ""
+    : `<div class="rp-verdict-warning">${t(
       `照您现在每月花 ${moneyRound(analysis.spendNowMonthly, 50)}，不管怎么选，100 个未来里最多只有 ${analysis.bestOkAtEnteredSpend} 个钱够用。所以下面是按每月花 <b>${comparedAt}</b> 来比较的，这是存款撑得住的水平。`,
       `At ${moneyRound(analysis.spendNowMonthly, 50)} a month, the money lasts in at most ${analysis.bestOkAtEnteredSpend} of 100 futures whatever is chosen. So the strategies below are compared at <b>${comparedAt}</b> a month, a level the savings can carry.`,
-    )}</div>`
-    : "";
+    )}</div>`;
   const tiles = [
     {
       big: `${rec.okOf100} / 100`,
@@ -1388,19 +1405,53 @@ function renderVerdict(profile: ProfileData, plan: PlanData, alreadyReceiving = 
     </div>`).join("");
 
   const reasons: string[] = [];
+  const fromOa = rec.oaUsed >= 1000;
+  const fromCash = rec.cashUsed >= 1000;
   if (option.oneOffTopup > 0) {
-    const cashPart = rec.cashUsed >= 1000
-      ? t(`，再加 <b>${moneyRound(rec.cashUsed, 1000)}</b> 银行存款`, `, plus <b>${moneyRound(rec.cashUsed, 1000)}</b> from the bank`)
-      : "";
+    const moved = fromOa && fromCash
+      ? t(
+        `把普通户头（OA，年息 2.5%）里的 <b>${moneyRound(rec.oaUsed, 1000)}</b> 转进退休户头（RA，年息 4%），再加 <b>${moneyRound(rec.cashUsed, 1000)}</b> 银行存款`,
+        `Move <b>${moneyRound(rec.oaUsed, 1000)}</b> from the Ordinary Account (OA, 2.5% a year) into the Retirement Account (RA, 4% a year), plus <b>${moneyRound(rec.cashUsed, 1000)}</b> from the bank`,
+      )
+      : fromOa
+        ? t(
+          `把普通户头（OA，年息 2.5%）里的 <b>${moneyRound(rec.oaUsed, 1000)}</b> 转进退休户头（RA，年息 4%）`,
+          `Move <b>${moneyRound(rec.oaUsed, 1000)}</b> from the Ordinary Account (OA, 2.5% a year) into the Retirement Account (RA, 4% a year)`,
+        )
+        : t(
+          `从银行存款拿 <b>${moneyRound(rec.cashUsed, 1000)}</b> 放进退休户头（RA，年息 4%）`,
+          `Pay <b>${moneyRound(rec.cashUsed, 1000)}</b> from the bank into the Retirement Account (RA, 4% a year)`,
+        );
+    const futuresChange = rec.okOf100 > noTopup.okOf100
+      ? t(
+        `钱够用的未来从 ${noTopup.okOf100} 个变成 <b>${rec.okOf100}</b> 个`,
+        `and the money lasts in <b>${rec.okOf100}</b> futures instead of ${noTopup.okOf100}`,
+      )
+      : t(
+        `钱够用的未来差不多（${rec.okOf100} 个，不放是 ${noTopup.okOf100} 个），多出来的是每个月的入息`,
+        `and the money lasts in about as many futures (${rec.okOf100}, against ${noTopup.okOf100} without it): what it buys is the higher payout`,
+      );
     reasons.push(`<div class="rp-verdict-reason"><div class="rp-verdict-reason-h">${t("为什么要放钱进去", "Why move money in")}</div>${t(
-      `把普通户头（OA，年息 2.5%）里的 <b>${moneyRound(rec.oaUsed, 1000)}</b> 转进退休户头（RA，年息 4%）${cashPart}。每月入息从 ${moneyRound(noTopup.firstPayout)} 变成 <b>${moneyRound(rec.firstPayout)}</b>，领一辈子；钱够用的未来从 ${noTopup.okOf100} 个变成 <b>${rec.okOf100}</b> 个。放进去就不能拿出来，但如果走得早，还没领完的本金会还给家人。`,
-      `Move <b>${moneyRound(rec.oaUsed, 1000)}</b> from the Ordinary Account (OA, 2.5% a year) into the Retirement Account (RA, 4% a year)${cashPart}. The monthly payout goes from ${moneyRound(noTopup.firstPayout)} to <b>${moneyRound(rec.firstPayout)}</b>, for life, and the money lasts in <b>${rec.okOf100}</b> futures instead of ${noTopup.okOf100}. Money moved in cannot come back out, but if you die early, the part not yet paid out goes to your family.`,
+      `${moved}。每月入息从 ${moneyRound(noTopup.firstPayout)} 变成 <b>${moneyRound(rec.firstPayout)}</b>，领一辈子；${futuresChange}。放进去就不能拿出来，但如果走得早，还没领完的本金会还给家人。`,
+      `${moved}. The monthly payout goes from ${moneyRound(noTopup.firstPayout)} to <b>${moneyRound(rec.firstPayout)}</b>, for life, ${futuresChange}. Money moved in cannot come back out, but if you die early, the part not yet paid out goes to your family.`,
     )}</div>`);
   } else {
-    reasons.push(`<div class="rp-verdict-reason"><div class="rp-verdict-reason-h">${t("要不要放钱进去", "Whether to move money in")}</div>${t(
-      "不必。放更多钱进退休户头，并没有让更多未来够用，留在手上更灵活。",
-      "No need. Moving more into the Retirement Account does not make the money last in more futures, and cash in hand is more flexible.",
-    )}</div>`);
+    const alt = analysis.bestWithTopup;
+    const whether = !alt
+      ? t(
+        "退休户头已经没有额度，或者没有多余的钱可以放，所以这一项不用决定。",
+        "There is no room left in the Retirement Account, or no spare money to move, so there is nothing to decide here.",
+      )
+      : alt.okOf100 < rec.okOf100
+        ? t(
+          `不必。试过的做法里最好的是放 ${money(alt.option.oneOffTopup)}，钱够用的未来是 ${alt.okOf100} 个，比不放的 ${rec.okOf100} 个少。在您的情况下，钱留在手上比换成更高的入息更有用。`,
+          `No need. The best top-up tried (${money(alt.option.oneOffTopup)}) leaves the money lasting in ${alt.okOf100} futures, against ${rec.okOf100} without one. In your case money in hand does more good than a higher payout.`,
+        )
+        : t(
+          `不必。放钱进退休户头，并没有让更多未来够用（最好是 ${alt.okOf100} 个，不放是 ${rec.okOf100} 个），留在手上更灵活。`,
+          `No need. Moving money into the Retirement Account does not make it last in more futures (${alt.okOf100} at best, against ${rec.okOf100} without), and money in hand is more flexible.`,
+        );
+    reasons.push(`<div class="rp-verdict-reason"><div class="rp-verdict-reason-h">${t("要不要放钱进去", "Whether to move money in")}</div>${whether}</div>`);
   }
   if (twin) {
     const breach = rec.medianBreachAge;
@@ -1412,28 +1463,56 @@ function renderVerdict(profile: ProfileData, plan: PlanData, alreadyReceiving = 
         `Of the ${redOf100} futures where money runs short, ${longLife} are long lives, and it usually tightens around ${breach}. By then the payout is what you live on.`,
       )
       : "";
+    const gap = rec.okOf100 - twin.okOf100;
+    const bestOk = Math.max(...analysis.ranked.map((item) => item.okOf100));
     if (option.cpfPlan === "escalating") {
+      const safety = Math.abs(gap) <= 3
+        ? t(
+          `两个计划一样稳（${rec.okOf100} 对 ${twin.okOf100} 个未来够用），差别在老了以后`,
+          `The two are equally safe (${rec.okOf100} against ${twin.okOf100} futures). The difference comes late`,
+        )
+        : gap > 0
+          ? t(
+            `在您的情况下它也更稳（${rec.okOf100} 对 ${twin.okOf100} 个未来够用），老了以后差别更大`,
+            `Here it is also the safer of the two (${rec.okOf100} against ${twin.okOf100} futures), and the gap widens late`,
+          )
+          : t(
+            `标准计划够用的未来多一些（${twin.okOf100} 对 ${rec.okOf100} 个），但老了以后递增计划领得多`,
+            `The Standard plan lasts in more futures (${twin.okOf100} against ${rec.okOf100}), but the Escalating plan pays more late in life`,
+          );
       reasons.push(`<div class="rp-verdict-reason"><div class="rp-verdict-reason-h">${t("为什么选递增计划", "Why the Escalating plan")}</div>${t(
-        `递增计划起步比标准计划低（${moneyRound(rec.firstPayout)} 对 ${moneyRound(twin.firstPayout)}），但每年涨 2%，跟得上物价。两个计划一样稳（${rec.okOf100} 对 ${twin.okOf100} 个未来够用），差别在老了以后：到 90 岁，递增每月相当于今天的 <b>${moneyRound(rec.payoutAt90Today)}</b>，标准只有 ${moneyRound(twin.payoutAt90Today)}。${whyLate}`,
-        `It starts lower than the Standard plan (${moneyRound(rec.firstPayout)} against ${moneyRound(twin.firstPayout)}) but rises 2% a year, which keeps pace with prices. The two are equally safe (${rec.okOf100} against ${twin.okOf100} futures). The difference comes late: at 90 the Escalating payout is worth <b>${moneyRound(rec.payoutAt90Today)}</b> of today's money, the Standard one ${moneyRound(twin.payoutAt90Today)}. ${whyLate}`,
+        `递增计划起步比标准计划低（${moneyRound(rec.firstPayout)} 对 ${moneyRound(twin.firstPayout)}），但每年涨 2%，跟得上物价。${safety}：到 90 岁，递增每月相当于今天的 <b>${moneyRound(rec.payoutAt90Today)}</b>，标准只有 ${moneyRound(twin.payoutAt90Today)}。${whyLate}`,
+        `It starts lower than the Standard plan (${moneyRound(rec.firstPayout)} against ${moneyRound(twin.firstPayout)}) but rises 2% a year, which keeps pace with prices. ${safety}: at 90 the Escalating payout is worth <b>${moneyRound(rec.payoutAt90Today)}</b> of today's money, the Standard one ${moneyRound(twin.payoutAt90Today)}. ${whyLate}`,
       )}</div>`);
     } else {
+      const safety = gap > 3
+        ? t(
+          `在您的情况下它更稳：${rec.okOf100} 个未来够用，递增是 ${twin.okOf100} 个`,
+          `In your case it is the safer of the two: the money lasts in ${rec.okOf100} futures against ${twin.okOf100}`,
+        )
+        : t(
+          `在您的情况下，递增计划刚好落在最稳的一组之外（${twin.okOf100} 个未来够用，最好的做法是 ${bestOk} 个），标准计划是 ${rec.okOf100} 个`,
+          `In your case the Escalating plan falls just outside the safest group (${twin.okOf100} futures, where the best strategy reaches ${bestOk}), and the Standard plan lasts in ${rec.okOf100}`,
+        );
       reasons.push(`<div class="rp-verdict-reason"><div class="rp-verdict-reason-h">${t("为什么选标准计划", "Why the Standard plan")}</div>${t(
-        `标准计划每月固定 <b>${moneyRound(rec.firstPayout)}</b>，一开始比递增计划多 ${moneyRound(rec.firstPayout - twin.firstPayout)}。在您的情况下它更稳：${rec.okOf100} 个未来够用，递增是 ${twin.okOf100} 个。代价是入息不会跟着物价涨，到 90 岁只相当于今天的 ${moneyRound(rec.payoutAt90Today)}（递增是 ${moneyRound(twin.payoutAt90Today)}）。`,
-        `It pays a level <b>${moneyRound(rec.firstPayout)}</b> a month, ${moneyRound(rec.firstPayout - twin.firstPayout)} more than the Escalating plan at the start. In your case it is the safer of the two: the money lasts in ${rec.okOf100} futures against ${twin.okOf100}. The cost is that it does not rise with prices: at 90 it is worth ${moneyRound(rec.payoutAt90Today)} of today's money (Escalating: ${moneyRound(twin.payoutAt90Today)}).`,
+        `标准计划每月固定 <b>${moneyRound(rec.firstPayout)}</b>，一开始比递增计划多 ${moneyRound(rec.firstPayout - twin.firstPayout)}。${safety}。代价是入息不会跟着物价涨，到 90 岁只相当于今天的 ${moneyRound(rec.payoutAt90Today)}（递增是 ${moneyRound(twin.payoutAt90Today)}）。`,
+        `It pays a level <b>${moneyRound(rec.firstPayout)}</b> a month, ${moneyRound(rec.firstPayout - twin.firstPayout)} more than the Escalating plan at the start. ${safety}. The cost is that it does not rise with prices: at 90 it is worth ${moneyRound(rec.payoutAt90Today)} of today's money (Escalating: ${moneyRound(twin.payoutAt90Today)}).`,
       )}</div>`);
     }
   }
   if (otherAge) {
     const later = otherAge.option.payoutStartAge > option.payoutStartAge;
+    const inHand = rec.liquidAtStart >= 1000
+      ? { zh: `，开始领时手上还有约 ${moneyRound(rec.liquidAtStart, 1000)}`, en: `, with about ${moneyRound(rec.liquidAtStart, 1000)} still in hand when payouts begin` }
+      : { zh: "", en: "" };
     reasons.push(`<div class="rp-verdict-reason"><div class="rp-verdict-reason-h">${t("为什么是这个年龄", "Why this age")}</div>${later
       ? t(
         `延后到 ${otherAge.option.payoutStartAge} 岁，每月会多 ${moneyRound(otherAge.firstPayout - rec.firstPayout)}，但那几年要先花自己的存款，够用的未来是 ${otherAge.okOf100} 个，没有比 ${rec.okOf100} 个多。这一项不用现在定：到 65 岁才选，之后每年还可以再看身体和存款决定。`,
         `Waiting until ${otherAge.option.payoutStartAge} adds ${moneyRound(otherAge.firstPayout - rec.firstPayout)} a month, but you live on your own savings in between, and the money lasts in ${otherAge.okOf100} futures, no more than the ${rec.okOf100} here. This one need not be settled now: it is chosen at 65 and can be looked at again each year.`,
       )
       : t(
-        `比 ${otherAge.option.payoutStartAge} 岁开始，每月多 ${moneyRound(rec.firstPayout - otherAge.firstPayout)}，够用的未来是 ${rec.okOf100} 个（${otherAge.option.payoutStartAge} 岁开始是 ${otherAge.okOf100} 个）。等的那几年先花自己的存款，开始领时手上还有约 ${moneyRound(rec.liquidAtStart, 1000)}。到 65 岁时可以再看身体和存款决定。`,
-        `Against starting at ${otherAge.option.payoutStartAge}, it pays ${moneyRound(rec.firstPayout - otherAge.firstPayout)} more a month and the money lasts in ${rec.okOf100} futures (${otherAge.okOf100} from ${otherAge.option.payoutStartAge}). You live on your own savings while waiting, with about ${moneyRound(rec.liquidAtStart, 1000)} still in hand when payouts begin. You can decide again at 65, by health and savings.`,
+        `比 ${otherAge.option.payoutStartAge} 岁开始，每月多 ${moneyRound(rec.firstPayout - otherAge.firstPayout)}，够用的未来是 ${rec.okOf100} 个（${otherAge.option.payoutStartAge} 岁开始是 ${otherAge.okOf100} 个）。等的那几年先花自己的存款${inHand.zh}。到 65 岁时可以再看身体和存款决定。`,
+        `Against starting at ${otherAge.option.payoutStartAge}, it pays ${moneyRound(rec.firstPayout - otherAge.firstPayout)} more a month and the money lasts in ${rec.okOf100} futures (${otherAge.okOf100} from ${otherAge.option.payoutStartAge}). You live on your own savings while waiting${inHand.en}. You can decide again at 65, by health and savings.`,
       )}</div>`);
   }
   const shorter = analysis.longevity.find((item) => item.scenario === "shorter");
@@ -1449,15 +1528,32 @@ function renderVerdict(profile: ProfileData, plan: PlanData, alreadyReceiving = 
   }
   if (basic) {
     const more = basic.estateAt75 - rec.estateAt75;
-    changes.push(more > 0
-      ? t(
-        `<b>想多留给孩子：</b>基本计划在 75 岁时能多留约 ${moneyRound(more, 1000)}，但钱够用的未来只有 ${basic.okOf100} 个。`,
-        `<b>Leaving more to the children:</b> the Basic plan leaves about ${moneyRound(more, 1000)} more at 75, but the money lasts in only ${basic.okOf100} futures.`,
-      )
-      : t(
-        `<b>基本计划：</b>钱够用的未来只有 ${basic.okOf100} 个，留给家人的也没有更多。`,
-        `<b>Basic plan:</b> the money lasts in only ${basic.okOf100} futures and leaves no more to the family.`,
-      ));
+    const farBehind = basic.okOf100 < rec.okOf100 - 3;
+    const late = t(
+      `它的入息不跟物价涨，85 岁后还会略减：到 90 岁相当于今天的 ${moneyRound(basic.payoutAt90Today)}（这里是 ${moneyRound(rec.payoutAt90Today)}）`,
+      `Its payout does not rise with prices and eases down after 85: at 90 it is worth ${moneyRound(basic.payoutAt90Today)} of today's money, against ${moneyRound(rec.payoutAt90Today)} here`,
+    );
+    if (more > 0) {
+      changes.push(farBehind
+        ? t(
+          `<b>想多留给孩子：</b>基本计划在 75 岁时能多留约 ${moneyRound(more, 1000)}，但钱够用的未来只有 ${basic.okOf100} 个。`,
+          `<b>Leaving more to the children:</b> the Basic plan leaves about ${moneyRound(more, 1000)} more at 75, but the money lasts in only ${basic.okOf100} futures.`,
+        )
+        : t(
+          `<b>想多留给孩子：</b>基本计划在 75 岁时能多留约 ${moneyRound(more, 1000)}，钱够用的未来是 ${basic.okOf100} 个（这里是 ${rec.okOf100} 个）。${late}。`,
+          `<b>Leaving more to the children:</b> the Basic plan leaves about ${moneyRound(more, 1000)} more at 75, and the money lasts in ${basic.okOf100} futures (${rec.okOf100} here). ${late}.`,
+        ));
+    } else {
+      changes.push(farBehind
+        ? t(
+          `<b>基本计划：</b>钱够用的未来只有 ${basic.okOf100} 个，留给家人的也没有更多。`,
+          `<b>Basic plan:</b> the money lasts in only ${basic.okOf100} futures and leaves no more to the family.`,
+        )
+        : t(
+          `<b>基本计划：</b>钱够用的未来是 ${basic.okOf100} 个（这里是 ${rec.okOf100} 个），留给家人的没有更多。${late}。`,
+          `<b>Basic plan:</b> the money lasts in ${basic.okOf100} futures (${rec.okOf100} here) and leaves no more to the family. ${late}.`,
+        ));
+    }
   }
   changes.push(t(
     `<b>什么都不选：</b>公积金局会在 70 岁自动让您加入标准计划，每月 ${moneyRound(analysis.doNothing.firstPayout)}，够用的未来 ${analysis.doNothing.okOf100} 个。`,
@@ -1466,9 +1562,17 @@ function renderVerdict(profile: ProfileData, plan: PlanData, alreadyReceiving = 
 
   const steps: string[] = [];
   if (option.oneOffTopup > 0) {
+    const how = fromOa && fromCash
+      ? t(
+        `从普通户头转 ${moneyRound(rec.oaUsed, 1000)}，再用 PayNow 存入 ${moneyRound(rec.cashUsed, 1000)}`,
+        `transfer ${moneyRound(rec.oaUsed, 1000)} from the Ordinary Account, and pay in ${moneyRound(rec.cashUsed, 1000)} by PayNow`,
+      )
+      : fromOa
+        ? t(`从普通户头转 ${moneyRound(rec.oaUsed, 1000)}`, `transfer ${moneyRound(rec.oaUsed, 1000)} from the Ordinary Account`)
+        : t(`用 PayNow 存入 ${moneyRound(rec.cashUsed, 1000)}`, `pay in ${moneyRound(rec.cashUsed, 1000)} by PayNow`);
     steps.push(t(
-      `<b>现在：</b>登入公积金网站或手机应用，用「填补退休户头」服务，从普通户头转 ${moneyRound(rec.oaUsed, 1000)}${rec.cashUsed >= 1000 ? `，再用 PayNow 存入 ${moneyRound(rec.cashUsed, 1000)}` : ""}。越早转，越早开始算 4% 利息。`,
-      `<b>Now:</b> in the CPF website or app, use the Retirement Account top-up service to transfer ${moneyRound(rec.oaUsed, 1000)} from the Ordinary Account${rec.cashUsed >= 1000 ? `, and pay in ${moneyRound(rec.cashUsed, 1000)} by PayNow` : ""}. The 4% interest starts when the money arrives.`,
+      `<b>现在：</b>登入公积金网站或手机应用，用「填补退休户头」服务，${how}。越早放，越早开始算 4% 利息。`,
+      `<b>Now:</b> in the CPF website or app, use the Retirement Account top-up service to ${how}. The 4% interest starts when the money arrives.`,
     ));
   }
   steps.push(t(
@@ -1504,15 +1608,30 @@ function renderVerdict(profile: ProfileData, plan: PlanData, alreadyReceiving = 
     </table>`;
 
   const calibrated = profile.observedCpfPayout > 0;
-  const basis = calibrated
+  const basis = !calibrated
     ? t(
-      `入息已按您在公积金应用看到的 ${money(profile.observedCpfPayout)}（${planNameLong(profile.observedCpfPlan)}）校准。`,
-      `Payouts are scaled to the ${money(profile.observedCpfPayout)} (${planNameLong(profile.observedCpfPlan)}) shown in your CPF app.`,
-    )
-    : t(
       "入息是按公积金局公布的标准计划（男性）数字估算的，女性和其他计划为估计值。在「资料与设置」填入公积金应用显示的预计入息，会更准。",
       "Payouts are estimated from the CPF Board's published Standard plan table for men; figures for women and the other plans are estimates. Enter the payout shown in your CPF app under Profile & settings to sharpen them.",
-    );
+    )
+    : analysis.calibrationClamped
+      ? t(
+        `您填的公积金预计入息（${money(profile.observedCpfPayout)}，${planNameLong(profile.observedCpfPlan)}）和按户头结存算出来的相差超过 25%，所以入息只调整了 25%。请核对这个数字是不是公积金应用上「65 岁起每月入息」那一项。`,
+        `The CPF estimate you entered (${money(profile.observedCpfPayout)}, ${planNameLong(profile.observedCpfPlan)}) is more than 25% away from what your balances would buy, so payouts were adjusted by 25% only. Check that it is the “monthly payout from 65” figure in the CPF app.`,
+      )
+      : t(
+        `入息已按您在公积金应用看到的 ${money(profile.observedCpfPayout)}（${planNameLong(profile.observedCpfPlan)}）校准。`,
+        `Payouts are scaled to the ${money(profile.observedCpfPayout)} (${planNameLong(profile.observedCpfPlan)}) shown in your CPF app.`,
+      );
+  const ongoingParts: string[] = [];
+  if (analysis.ongoing.ownAnnual > 0) ongoingParts.push(t(`您自己每年填补 ${money(analysis.ongoing.ownAnnual)}`, `your own top-up of ${money(analysis.ongoing.ownAnnual)} a year`));
+  if (analysis.ongoing.familyAnnual > 0) ongoingParts.push(t(`家人每年填补 ${money(analysis.ongoing.familyAnnual)}`, `the family's top-ups of ${money(analysis.ongoing.familyAnnual)} a year`));
+  if (analysis.ongoing.supportMonthly > 0) ongoingParts.push(t(`家人每月给 ${money(analysis.ongoing.supportMonthly)}`, `family support of ${money(analysis.ongoing.supportMonthly)} a month`));
+  const ongoingNote = ongoingParts.length
+    ? t(
+      `每一种做法（包括「现在不放钱」和「什么都不选」）都已经算进：${ongoingParts.join("、")}。`,
+      `Every strategy here, including “nothing moved in now” and “choosing nothing”, also counts ${ongoingParts.length > 1 ? `${ongoingParts.slice(0, -1).join(", ")} and ${ongoingParts[ongoingParts.length - 1]}` : ongoingParts[0]}.`,
+    )
+    : "";
 
   return `
     <section class="rp-verdict" id="rp-verdict">
@@ -1542,7 +1661,7 @@ function renderVerdict(profile: ProfileData, plan: PlanData, alreadyReceiving = 
           "“As safe” means within 3 futures of the best, which the simulation cannot tell apart. Among those, the one with the highest payout at 90 is chosen.",
         )}</div>
       </details>
-      <div class="rp-verdict-note">${basis} ${t(
+      <div class="rp-verdict-note">${ongoingNote} ${basis} ${t(
         `假设物价每年涨 ${Math.round(SPENDING_INFLATION * 100)}%，银行存款年息 ${Math.round(CASH_YIELD * 100)}%。这是估算，不是公积金局的报价。`,
         `Assumes prices rise ${Math.round(SPENDING_INFLATION * 100)}% a year and bank savings earn ${Math.round(CASH_YIELD * 100)}%. An estimate, not a quotation from the CPF Board.`,
       )}</div>
@@ -1820,6 +1939,7 @@ function renderProfileForm(profileRecord: ProfileRecord, plan: PlanData, constra
         ${field("Policy year", numberInput("profile.cpfCohortYear", p.cpfCohortYear), FIELD_HELP.policyYear)}
         ${field("CPF's own payout estimate / month", numberInput("profile.observedCpfPayout", p.observedCpfPayout), FIELD_HELP.observedCpfPayout)}
         ${field("…for which plan", select("profile.observedCpfPlan", p.observedCpfPlan, [["standard", "Standard"], ["escalating", "Escalating"], ["basic", "Basic"]]))}
+        ${field("Already receiving CPF LIFE payouts?", select("profile.receivingCpfLife", Boolean(p.receivingCpfLife), [["false", "No"], ["true", "Yes"]]), FIELD_HELP.receivingCpfLife)}
         ${field("Basic spend / month", numberInput("profile.basicSpendMonthly", p.basicSpendMonthly))}
         ${field("Discretionary spend / year", numberInput("profile.discretionarySpendAnnual", p.discretionarySpendAnnual))}
         ${field("Market income / year", numberInput("profile.marketIncomeAnnual", p.marketIncomeAnnual))}
@@ -2636,7 +2756,7 @@ function normalizeValue(path: string, value: string | string[]): string | number
       ? value.map((item) => String(item).trim()).filter(Boolean)
       : String(value).split(",").map((item) => item.trim()).filter(Boolean);
   }
-  if (["profile.insurance.medishield", "profile.insurance.accidentPolicy"].includes(path)) return String(value) === "true";
+  if (["profile.insurance.medishield", "profile.insurance.accidentPolicy", "profile.receivingCpfLife"].includes(path)) return String(value) === "true";
   if (path === "profile.insurance.rider") {
     if (typeof value === "boolean") return value ? "default" : "none";
     const normalized = Array.isArray(value) ? value[0] || "none" : String(value || "none");

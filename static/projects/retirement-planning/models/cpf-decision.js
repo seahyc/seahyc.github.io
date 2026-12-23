@@ -1,6 +1,7 @@
 import { runPlan, SPENDING_INFLATION } from "./cashflow.js";
 import { defaultSeed, simulateFutures } from "./futures.js";
 import { hashSeed } from "./rng.js";
+import { rawCalibrationRatio } from "./cpf-life.js";
 import { getCpfConstraints } from "../policy/cpf-validation.js";
 const SEARCH_PATHS = 1000;
 const SAFE_SPEND_PATHS = 300;
@@ -16,6 +17,9 @@ const OUT_OF_REACH = 0.5;
 const SUSTAINABLE_SHARE = 0.8;
 // Payouts at 90 within this share of each other count as tied.
 const FLOOR_TIE = 0.02;
+// Top-up sizes smaller than this, or closer together than this, are not worth a row.
+const MIN_TOPUP = 2000;
+const MIN_TOPUP_GAP = 5000;
 function optionKey(option) {
     return `${option.cpfPlan}|${option.payoutStartAge}|${Math.round(option.oneOffTopup)}`;
 }
@@ -43,22 +47,27 @@ export function createDecisionSearch(profile, plan, options = {}) {
     const constraints = getCpfConstraints(profile, plan);
     const room = constraints.remainingErsRoom;
     const earliest = Math.min(70, Math.max(65, currentAge));
-    // Top-up levels: none; all the OA will bear; OA plus half the spare cash; OA plus
-    // all of it, where spare cash is what is left after two years of spending stays in
-    // the bank. The futures decide whether the larger ones are affordable.
-    const oaOnly = roundDown(Math.min(room, Math.max(0, profile.oa)), 1000);
+    // Top-up sizes: none; a quarter, half, three quarters and all of the OA; then the OA
+    // plus half the spare cash, and plus all of it. Spare cash is what is left after two
+    // years of spending stays in the bank. The futures decide which sizes are affordable.
+    const oaAvailable = Math.max(0, profile.oa);
     const cashSpare = Math.max(0, profile.bankCash - spendNow * 24);
-    const topups = [0];
-    [oaOnly, roundDown(Math.min(room, Math.max(0, profile.oa) + cashSpare / 2), 1000), roundDown(Math.min(room, Math.max(0, profile.oa) + cashSpare), 1000)].forEach((level) => {
-        const last = topups[topups.length - 1] ?? 0;
-        if (level - last >= 5000)
-            topups.push(level);
+    const sizes = [0.25, 0.5, 0.75, 1].map((share) => oaAvailable * share)
+        .concat([oaAvailable + cashSpare / 2, oaAvailable + cashSpare])
+        .map((size) => roundDown(Math.min(room, size), 1000))
+        .sort((x, y) => y - x);
+    // Largest first, so the biggest size always survives the thinning.
+    const topups = [];
+    sizes.forEach((size) => {
+        const last = topups[topups.length - 1];
+        if (size >= MIN_TOPUP && (last === undefined || last - size >= MIN_TOPUP_GAP))
+            topups.push(size);
     });
-    const ages = [65, 67, 70].filter((age) => age >= earliest);
-    if (!ages.length)
-        ages.push(earliest);
-    if (!ages.includes(earliest))
-        ages.unshift(earliest);
+    topups.push(0);
+    topups.reverse();
+    const ages = [];
+    for (let age = earliest; age <= 70; age += 1)
+        ages.push(age);
     const options_ = [];
     const seen = new Set();
     const add = (option) => {
@@ -68,10 +77,12 @@ export function createDecisionSearch(profile, plan, options = {}) {
         seen.add(key);
         options_.push(option);
     };
-    ["standard", "escalating"].forEach((cpfPlan) => ages.forEach((payoutStartAge) => topups.forEach((oneOffTopup) => add({ cpfPlan, payoutStartAge, oneOffTopup }))));
+    const PLANS = ["standard", "escalating"];
+    PLANS.forEach((cpfPlan) => ages.forEach((payoutStartAge) => topups.forEach((oneOffTopup) => add({ cpfPlan, payoutStartAge, oneOffTopup }))));
+    const doNothingOption = { cpfPlan: "standard", payoutStartAge: 70, oneOffTopup: 0 };
+    add(doNothingOption);
+    // The member's own settings: measured against the same futures, never a candidate.
     const currentOption = { cpfPlan: plan.cpfPlan, payoutStartAge: Math.min(70, Math.max(earliest, plan.payoutStartAge)), oneOffTopup: Math.max(0, plan.oneOffTopup || 0) };
-    add(currentOption);
-    add({ cpfPlan: "standard", payoutStartAge: 70, oneOffTopup: 0 });
     let outcomes = new Map();
     // Spending level the strategies are compared at, as a multiple of the spending entered.
     let compareScale = 1;
@@ -176,23 +187,60 @@ export function createDecisionSearch(profile, plan, options = {}) {
     }
     let cursor = 0;
     let analysis = null;
-    function finish() {
-        let all = options_.map((option) => evaluate(option));
-        const bestAtEntered = all.reduce((best, item) => (item.okShare > best.okShare ? item : best), all[0]);
-        if (bestAtEntered.okShare < OUT_OF_REACH) {
-            let low = 0.15;
-            let high = 1;
+    let stage = "grid";
+    let rescaled = false;
+    let bestOkAtEnteredSpend = 0;
+    let comparedLevelHolds = true;
+    const evaluated = () => options_.slice(0, cursor).map((option) => evaluate(option));
+    // After the first pass at the spending entered: if money runs short in most futures
+    // whatever is chosen, find the level the best strategy sustains and start again there.
+    function rescale() {
+        const all = evaluated();
+        const best = all.reduce((top, item) => (item.okShare > top.okShare ? item : top), all[0]);
+        bestOkAtEnteredSpend = Math.round(best.okShare * 100);
+        if (best.okShare >= OUT_OF_REACH)
+            return false;
+        let low = 0.15;
+        let high = 1;
+        comparedLevelHolds = run(best.option, low, 1, SAFE_SPEND_PATHS).okShare >= SUSTAINABLE_SHARE;
+        if (comparedLevelHolds) {
             for (let step = 0; step < 7; step += 1) {
                 const mid = (low + high) / 2;
-                if (run(bestAtEntered.option, mid, 1, SAFE_SPEND_PATHS).okShare >= SUSTAINABLE_SHARE)
+                if (run(best.option, mid, 1, SAFE_SPEND_PATHS).okShare >= SUSTAINABLE_SHARE)
                     low = mid;
                 else
                     high = mid;
             }
-            compareScale = low;
-            outcomes = new Map();
-            all = options_.map((option) => evaluate(option));
         }
+        compareScale = low;
+        outcomes = new Map();
+        return true;
+    }
+    // Second pass: around the leader and around the strategy that lasts in the most
+    // futures, try the top-up sizes half-way to the sizes next to theirs, on both plans
+    // and one year either side.
+    function addNeighbours() {
+        const all = evaluated();
+        const leader = rank(all).ranked[0].option;
+        const safest = all.reduce((top, item) => (item.okShare > top.okShare ? item : top), all[0]).option;
+        [leader, safest].forEach((anchor) => {
+            const index = topups.indexOf(anchor.oneOffTopup);
+            if (index < 0)
+                return;
+            const between = [];
+            [topups[index - 1], topups[index + 1]].forEach((next) => {
+                if (next === undefined)
+                    return;
+                const mid = roundDown((next + anchor.oneOffTopup) / 2, 1000);
+                if (Math.abs(mid - anchor.oneOffTopup) >= MIN_TOPUP && Math.abs(mid - next) >= MIN_TOPUP)
+                    between.push(mid);
+            });
+            const agesNear = [anchor.payoutStartAge - 1, anchor.payoutStartAge, anchor.payoutStartAge + 1].filter((age) => age >= earliest && age <= 70);
+            PLANS.forEach((cpfPlan) => agesNear.forEach((payoutStartAge) => between.forEach((oneOffTopup) => add({ cpfPlan, payoutStartAge, oneOffTopup }))));
+        });
+    }
+    function finish() {
+        const all = evaluated();
         const { ranked, equallySafe } = rank(all);
         const recommended = withSafeSpend(ranked[0]);
         const rec = recommended.option;
@@ -201,6 +249,10 @@ export function createDecisionSearch(profile, plan, options = {}) {
             .map((cpfPlan) => evaluate({ ...rec, cpfPlan }));
         const startAt65 = evaluate({ ...rec, payoutStartAge: earliest });
         const noTopup = evaluate({ ...rec, oneOffTopup: 0 });
+        const withTopup = all.filter((item) => item.option.oneOffTopup > 0);
+        const bestWithTopup = withTopup.length
+            ? withTopup.reduce((top, item) => (item.okShare > top.okShare ? item : top), withTopup[0])
+            : null;
         const twin = { ...rec, cpfPlan: rec.cpfPlan === "escalating" ? "standard" : "escalating" };
         const longevity = [["shorter", 1.6], ["longer", 0.65]].map(([scenario, riskScale]) => ({
             scenario,
@@ -208,19 +260,29 @@ export function createDecisionSearch(profile, plan, options = {}) {
             twin,
             twinOkOf100: Math.round(run(twin, compareScale, riskScale, paths).okShare * 100),
         }));
+        const rawCalibration = rawCalibrationRatio(profile, options.now);
         analysis = {
             spendNowMonthly: spendNow,
             comparedAtSpendMonthly: spendNow * compareScale,
-            bestOkAtEnteredSpend: Math.round(bestAtEntered.okShare * 100),
+            comparedLevelHolds,
+            bestOkAtEnteredSpend,
             target,
             ranked,
             equallySafe,
             recommended,
             current: withSafeSpend(evaluate(currentOption, plan.topupSource), plan.topupSource),
-            doNothing: withSafeSpend(evaluate({ cpfPlan: "standard", payoutStartAge: 70, oneOffTopup: 0 })),
+            doNothing: withSafeSpend(evaluate(doNothingOption)),
             samePlanAlternatives,
             startAt65,
             noTopup,
+            bestWithTopup,
+            ongoing: {
+                ownAnnual: Math.max(0, plan.recurringTopupAnnual || 0),
+                familyAnnual: Math.max(base.rows[0]?.familyTopup ?? 0, base.rows[1]?.familyTopup ?? 0),
+                supportMonthly: Math.max(0, plan.monthlySupport || 0),
+            },
+            calibration: base.cpfCalibration,
+            calibrationClamped: rawCalibration !== null && Math.abs(rawCalibration - base.cpfCalibration) > 0.005,
             escalatingVsStandard: compare({ ...rec, cpfPlan: "standard" }, { ...rec, cpfPlan: "escalating" }),
             deferVs65: compare({ ...rec, payoutStartAge: earliest }, { ...rec, payoutStartAge: Math.max(rec.payoutStartAge, Math.min(70, earliest + 2)) }),
             longevity,
@@ -231,7 +293,9 @@ export function createDecisionSearch(profile, plan, options = {}) {
         return analysis;
     }
     return {
-        total: options_.length + 1,
+        get total() {
+            return options_.length + 1;
+        },
         get done() {
             return analysis ? options_.length + 1 : cursor;
         },
@@ -242,6 +306,19 @@ export function createDecisionSearch(profile, plan, options = {}) {
             if (cursor < options_.length) {
                 evaluate(options_[cursor]);
                 cursor += 1;
+                return false;
+            }
+            if (stage === "grid") {
+                if (!rescaled) {
+                    rescaled = true;
+                    if (rescale()) {
+                        // Start the first pass again at the lower spending level.
+                        cursor = 0;
+                        return false;
+                    }
+                }
+                stage = "refine";
+                addNeighbours();
                 return false;
             }
             finish();

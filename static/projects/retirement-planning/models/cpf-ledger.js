@@ -1,24 +1,26 @@
 import { getCurrentPolicyYear, resolveCpfYear } from "../policy/cpf-years.js";
 import { CPF_INTEREST, computeExtraInterest } from "../policy/cpf-interest.js";
-import { CPF_LIFE_PLANS } from "../policy/cpf-life-plans.js";
-import { getCpfConstraints } from "../policy/cpf-validation.js";
+import { CPF_LIFE_PLANS, isReceivingCpfLife, premiumBehindReceivedPayout } from "../policy/cpf-life-plans.js";
+import { getCpfConstraints, retirementSavingsSetAside } from "../policy/cpf-validation.js";
 import { CPF_LIFE_MAX_START_AGE, CPF_LIFE_MIN_START_AGE, calibrationFactor, cpfLifeStartPayout, getExactAge, payoutForYear, payoutFromLateInflow } from "./cpf-life.js";
 import { normalizeFamilyTopups } from "./family-topups.js";
 // One row per year from today. Row 0 is the coming twelve months, and `age` is the age
 // at the start of that row. Payouts begin on the birthday chosen, which usually falls
 // part-way through a row: that row gets the matching share of a year's payouts.
-export function buildCpfLedger(profile, plan, mortalityYears = 35, familyRows = [], now = new Date()) {
+export function buildCpfLedger(profile, plan, mortalityYears = 35, familyRows = [], now = new Date(), 
+// Rows from this index on make no yearly top-up from the member's own cash. The
+// ledger does not see spending, so the cashflow model tells it when the cash is gone.
+ownTopupsStopAtRow = Number.POSITIVE_INFINITY) {
     const baseYear = profile.cpfCohortYear || getCurrentPolicyYear();
     const exactAge = getExactAge(profile.birthDate, now);
     const ageNow = getAge(profile.birthDate, now);
     const startAge = Math.min(CPF_LIFE_MAX_START_AGE, Math.max(CPF_LIFE_MIN_START_AGE, plan.payoutStartAge, Math.min(CPF_LIFE_MAX_START_AGE, exactAge)));
-    // A member past 65 whose own CPF figure is far above anything the RA balance could
-    // buy has already joined CPF LIFE: the premium has left the RA. The figure entered is
-    // then the payout being received, on the plan it was entered for, and payouts run
-    // from today. The choice of plan and start age is closed for such a member.
-    const alreadyReceiving = exactAge >= CPF_LIFE_MIN_START_AGE
-        && profile.observedCpfPayout > 0
-        && cpfLifeStartPayout(profile.observedCpfPlan || plan.cpfPlan, profile.ra, startAge, profile.sex) < profile.observedCpfPayout * 0.5;
+    // A member already receiving payouts (see isReceivingCpfLife): the figure entered is
+    // the payout being received, on the plan it was entered for, and payouts run from
+    // today. The choice of plan and start age is closed for such a member.
+    const alreadyReceiving = isReceivingCpfLife(profile, exactAge);
+    // Counts against the ERS on top of the RA balance: the premium already paid.
+    const setAsideBefore = alreadyReceiving ? retirementSavingsSetAside(profile, Math.max(0, profile.ra), now) - Math.max(0, profile.ra) : 0;
     const cpfPlan = alreadyReceiving ? (profile.observedCpfPlan || plan.cpfPlan) : plan.cpfPlan;
     const calibration = alreadyReceiving ? 1 : calibrationFactor(profile, now);
     const planConfig = CPF_LIFE_PLANS[cpfPlan];
@@ -58,16 +60,18 @@ export function buildCpfLedger(profile, plan, mortalityYears = 35, familyRows = 
         const age = ageNow + i;
         // Top-ups land at the start of the row. Room is measured against the Enhanced
         // Retirement Sum (ERS) of that year.
-        let room = Math.max(0, policyForYear.ers - (started ? premiumPaid : ra));
-        const familyRequested = familyRows.reduce((sum, row) => sum + (i < (row.activeYears || 0) ? (row.allowedTopup || 0) : 0), 0);
-        const familyTopup = Math.min(room, familyRequested);
-        room -= familyTopup;
-        const ownRequested = Math.max(0, i === 0 ? (plan.oneOffTopup || 0) : (plan.recurringTopupAnnual || 0));
+        // The member's own top-up takes the room first, so the amount chosen is the amount
+        // moved; the family's top-up that year gets what room is left.
+        let room = Math.max(0, policyForYear.ers - (started ? premiumPaid : ra + setAsideBefore));
+        const ownRequested = Math.max(0, i === 0 ? (plan.oneOffTopup || 0) : (i < ownTopupsStopAtRow ? (plan.recurringTopupAnnual || 0) : 0));
         // A one-off top-up takes Ordinary Account (OA) money first: it earns 2.5% there
         // against 4% in the RA. Cash makes up the rest. "cash" keeps the OA untouched.
         const oaTransfer = i === 0 && oaFirst ? Math.min(room, Math.max(0, oa), ownRequested) : 0;
         const cashTopup = Math.min(room - oaTransfer, Math.max(0, bank), ownRequested - oaTransfer);
         const ownTopup = oaTransfer + cashTopup;
+        room -= ownTopup;
+        const familyRequested = familyRows.reduce((sum, row) => sum + (i < (row.activeYears || 0) ? (row.allowedTopup || 0) : 0), 0);
+        const familyTopup = Math.min(room, familyRequested);
         const inflow = familyTopup + ownTopup;
         oa -= oaTransfer;
         bank = Math.max(0, bank - cashTopup);
@@ -87,17 +91,23 @@ export function buildCpfLedger(profile, plan, mortalityYears = 35, familyRows = 
             ra += interestBefore;
             raInterest = interestBefore;
             premiumAtStart = ra;
-            premiumPaid = ra;
+            premiumPaid = ra + setAsideBefore;
+            // For a member already receiving payouts the premium already paid is not known:
+            // the RA holds only what arrived since. Money moved in now buys a higher payout
+            // on top of the one being received.
             initialPayout = alreadyReceiving
-                ? profile.observedCpfPayout
+                ? profile.observedCpfPayout + payoutFromLateInflow(cpfPlan, inflow, Math.min(CPF_LIFE_MAX_START_AGE, exactAge), profile.sex)
                 : cpfLifeStartPayout(cpfPlan, premiumAtStart, startAge, profile.sex, calibration);
             started = true;
             startRow = i;
             payoutMonthly = initialPayout;
             payoutAnnual = initialPayout * 12 * (1 - before);
             if (isBasic) {
-                annuityPremium = premiumAtStart * annuityShare;
-                const stays = premiumAtStart - annuityPremium;
+                // A member already on the Basic plan paid the annuity part when payouts began;
+                // only money arriving now has a share taken from it.
+                const deducted = (alreadyReceiving ? inflow : premiumAtStart) * annuityShare;
+                annuityPremium = alreadyReceiving ? premiumBehindReceivedPayout(profile) * annuityShare + deducted : deducted;
+                const stays = premiumAtStart - deducted;
                 const interestAfter = stays * CPF_INTEREST.ra * (1 - before);
                 raInterest += interestAfter;
                 ra = Math.max(0, stays + interestAfter - payoutAnnual);
@@ -115,7 +125,7 @@ export function buildCpfLedger(profile, plan, mortalityYears = 35, familyRows = 
                 initialPayout += bump / growth;
                 premiumPaid += inflow;
             }
-            payoutMonthly = payoutForYear(initialPayout, cpfPlan, i - startRow, startAge);
+            payoutMonthly = payoutForYear(initialPayout, cpfPlan, i - startRow, alreadyReceiving ? exactAge : startAge);
             payoutAnnual = payoutMonthly * 12;
             if (isBasic) {
                 annuityPremium += inflow * annuityShare;

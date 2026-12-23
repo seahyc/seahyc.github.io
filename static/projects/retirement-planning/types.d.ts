@@ -76,6 +76,7 @@ export interface ProfileData {
     discretionarySpendAnnual: number;
     observedCpfPayout: number;
     observedCpfPlan: CpfPlanType;
+    receivingCpfLife?: boolean;
     propertyPledge: boolean;
     cpfCohortYear: number;
     insurance: InsuranceProfile;

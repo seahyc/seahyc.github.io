@@ -70,3 +70,36 @@ export function estimatePlanPayout(planType, premium, startAge, sex) {
     const sexFactor = sex === "female" ? plan.femaleFactor : 1;
     return standardMalePayout(premium, startAge) * plan.startFactor * sexFactor;
 }
+// Premium that buys `monthly` from `startAge`: estimatePlanPayout run backwards.
+export function premiumForPayout(planType, monthly, startAge, sex) {
+    if (!(monthly > 0))
+        return 0;
+    let low = 0;
+    let high = 2_000_000;
+    for (let step = 0; step < 40; step += 1) {
+        const mid = (low + high) / 2;
+        if (estimatePlanPayout(planType, mid, startAge, sex) < monthly)
+            low = mid;
+        else
+            high = mid;
+    }
+    return (low + high) / 2;
+}
+// A member past 65 whose own CPF figure is far above anything the Retirement Account
+// (RA) balance could buy has already joined CPF LIFE: the premium has left the RA. The
+// figure entered is then the payout being received. Members on the Basic plan keep
+// most of their RA, so they cannot be told apart this way: they say so in the profile.
+export function isReceivingCpfLife(profile, exactAge) {
+    if (exactAge < 65 || !(profile.observedCpfPayout > 0))
+        return false;
+    if (profile.receivingCpfLife === true)
+        return true;
+    const plan = profile.observedCpfPlan || "standard";
+    return estimatePlanPayout(plan, profile.ra, Math.min(70, exactAge), profile.sex) < profile.observedCpfPayout * 0.5;
+}
+// Rough premium behind a payout already being received, taking 65 as the start. CPF
+// does not show this figure next to the payout, and it matters only for how much room
+// is left under the Enhanced Retirement Sum (ERS).
+export function premiumBehindReceivedPayout(profile) {
+    return premiumForPayout(profile.observedCpfPlan || "standard", profile.observedCpfPayout, 65, profile.sex);
+}

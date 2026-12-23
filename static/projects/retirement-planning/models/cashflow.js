@@ -7,6 +7,7 @@ import { estimateEmergencyBuffer } from "./emergency-buffer.js";
 import { buildLifestyleEquivalents } from "./lifestyle-equivalents.js";
 import { buildCpfLedger } from "./cpf-ledger.js";
 import { getCpfConstraints } from "../policy/cpf-validation.js";
+import { cohortFullRetirementSum } from "../policy/cpf-years.js";
 import { normalizeFamilyTopups } from "./family-topups.js";
 import { CPF_INTEREST } from "../policy/cpf-interest.js";
 // Planning assumptions, shown in the interface wherever a result depends on them.
@@ -71,80 +72,105 @@ export function runPlan(profile, plan, options = {}) {
     const remainingYears = Math.max(4, medianAge - currentAge);
     const constraints = getCpfConstraints(profile, plan);
     const familyTopups = normalizeFamilyTopups(profile, plan, constraints.remainingErsRoom);
-    const cpfLedger = buildCpfLedger(profile, plan, Math.ceil(remainingYears + 12), familyTopups);
+    const horizon = Math.ceil(remainingYears + 12);
     const interventions = summarizeInterventions(plan);
-    // Cash drains with consumption, and the Ordinary Account (OA) backs it up. From 55 a
-    // member who has set aside their retirement sum can withdraw OA savings at any time,
-    // so the OA is spendable money, not locked money: it is drawn when cash runs out and
-    // counts toward liquid assets. Cash earns CASH_YIELD (fixed deposits, Singapore
-    // Savings Bonds) so that keeping money out of the RA is not compared at 0%.
-    // The futures engine anchors on this draining liquidAssets and adds only the
-    // stochastic deltas (see futures.ts), so consumption is never double-counted.
-    const oaIsLiquid = currentAge >= 55;
-    let cash = profile.bankCash;
-    // OA already spent in earlier rows, carried at the OA rate so it stays comparable
-    // with the ledger's own OA column (which does not know about spending).
-    let oaDrawn = 0;
-    const rows = cpfLedger.rows.map((cpfRow, index) => {
-        const age = cpfRow.age;
-        let medical = options.medicalCache?.get(age);
-        if (!medical) {
-            medical = estimateMedicalCosts({ age, profile, frailty });
-            options.medicalCache?.set(age, medical);
-        }
-        const emergency = estimateEmergencyBuffer({ profile, medical });
-        const inflation = Math.pow(1 + SPENDING_INFLATION, index);
-        const basicSpendAnnual = profile.basicSpendMonthly * 12 * inflation;
-        const discretionaryAnnual = profile.discretionarySpendAnnual * inflation;
-        const supportAnnual = (plan.monthlySupport || 0) * 12;
-        const investmentIncome = (profile.marketIncomeAnnual || 0) * Math.pow(1.02, index);
-        const grossIncomeAnnual = cpfRow.payoutAnnual + supportAnnual + investmentIncome;
-        const totalSpendAnnual = basicSpendAnnual + discretionaryAnnual + medical.cashOutOfPocket;
-        const netAnnual = grossIncomeAnnual - totalSpendAnnual;
-        // Opening position of the row: this year's cash top-up has left the bank, prior
-        // years' net cashflow has been applied. Not clamped: a negative figure is a real
-        // shortfall once the OA is also exhausted.
-        cash -= cpfRow.ownTopup - (cpfRow.oaTransfer || 0);
-        oaDrawn *= 1 + CPF_INTEREST.oa;
-        let oa = cpfRow.oa - oaDrawn;
-        if (oaIsLiquid && cash < 0 && oa > 0) {
-            const draw = Math.min(-cash, oa);
-            cash += draw;
-            oaDrawn += draw;
-            oa -= draw;
-        }
-        const bank = cash;
-        const liquidAssets = bank + profile.marketAssets + cpfRow.cpfInvestments + (oaIsLiquid ? oa : 0);
-        const estateEquivalent = bank + profile.marketAssets + cpfRow.cpfInvestments + oa + cpfRow.ma + cpfRow.premiumEquivalent;
-        cash += netAnnual + Math.max(0, cash) * CASH_YIELD;
-        return {
-            yearOffset: index,
-            survival: adjustedSurvival[Math.min(adjustedSurvival.length - 1, index)] ?? 0,
-            mortalityState: frailty.state,
-            ...cpfRow,
-            oa,
-            bank,
-            cpfPayoutAnnual: cpfRow.payoutAnnual,
-            basicSpendAnnual,
-            discretionaryAnnual,
-            medicalGross: medical.gross,
-            insurerPaid: medical.insurerPaid,
-            medisavePaid: medical.medisavePaid,
-            medicalCash: medical.cashOutOfPocket,
-            emergencyExpected: medical.expectedEmergency,
-            emergencyMinimum: emergency.minimum,
-            emergencyBalanced: emergency.balanced,
-            emergencyConservative: emergency.conservative,
-            totalSpendAnnual,
-            grossIncomeAnnual,
-            netAnnual,
-            liquidAssets,
-            estateEquivalent,
-            taxSavingsAnnual: familyTopups.reduce((sum, row) => sum + row.modeledTaxSaved, 0),
-            basicCoverage: grossIncomeAnnual >= basicSpendAnnual,
-            totalCoverage: grossIncomeAnnual >= totalSpendAnnual,
-        };
-    });
+    const medicalByAge = options.medicalCache ?? new Map();
+    // From 55 a member who has set aside their cohort's retirement sum (half of it with a
+    // property pledge) can withdraw OA savings at any time. A member already receiving
+    // payouts has done so by definition.
+    const birthYear = new Date(profile.birthDate).getFullYear();
+    const setAside = cohortFullRetirementSum(birthYear) * (profile.propertyPledge ? 0.5 : 1);
+    const build = (ownTopupsStopAtRow) => {
+        const cpfLedger = buildCpfLedger(profile, plan, horizon, familyTopups, new Date(), ownTopupsStopAtRow);
+        // OA savings that must stay put: the gap between the RA and the retirement sum to
+        // set aside. An OA transfer into the RA closes the gap by the same amount.
+        const oaLocked = cpfLedger.alreadyReceiving ? 0 : Math.max(0, setAside - Math.max(0, profile.ra) - (cpfLedger.rows[0]?.oaTransfer ?? 0));
+        // Cash drains with consumption, and the Ordinary Account (OA) backs it up. From 55,
+        // OA savings beyond what the retirement sum still needs can be withdrawn at any time,
+        // so that part is spendable money, not locked money: it is drawn when cash runs out
+        // and counts toward liquid assets. Cash earns CASH_YIELD (fixed deposits, Singapore
+        // Savings Bonds) so that keeping money out of the RA is not compared at 0%.
+        // The futures engine anchors on this draining liquidAssets and adds only the
+        // stochastic deltas (see futures.ts), so consumption is never double-counted.
+        let cash = profile.bankCash;
+        // OA already spent in earlier rows, carried at the OA rate so it stays comparable
+        // with the ledger's own OA column (which does not know about spending).
+        let oaDrawn = 0;
+        const rows = cpfLedger.rows.map((cpfRow, index) => {
+            const age = cpfRow.age;
+            const oaIsLiquid = age >= 55;
+            let medical = medicalByAge.get(age);
+            if (!medical) {
+                medical = estimateMedicalCosts({ age, profile, frailty });
+                medicalByAge.set(age, medical);
+            }
+            const emergency = estimateEmergencyBuffer({ profile, medical });
+            const inflation = Math.pow(1 + SPENDING_INFLATION, index);
+            const basicSpendAnnual = profile.basicSpendMonthly * 12 * inflation;
+            const discretionaryAnnual = profile.discretionarySpendAnnual * inflation;
+            const supportAnnual = (plan.monthlySupport || 0) * 12;
+            const investmentIncome = (profile.marketIncomeAnnual || 0) * Math.pow(1.02, index);
+            const grossIncomeAnnual = cpfRow.payoutAnnual + supportAnnual + investmentIncome;
+            const totalSpendAnnual = basicSpendAnnual + discretionaryAnnual + medical.cashOutOfPocket;
+            const netAnnual = grossIncomeAnnual - totalSpendAnnual;
+            // Opening position of the row: this year's cash top-up has left the bank, prior
+            // years' net cashflow has been applied. Not clamped: a negative figure is a real
+            // shortfall once the OA is also exhausted.
+            cash -= cpfRow.ownTopup - (cpfRow.oaTransfer || 0);
+            oaDrawn *= 1 + CPF_INTEREST.oa;
+            let oa = cpfRow.oa - oaDrawn;
+            let oaFree = oaIsLiquid ? Math.max(0, oa - oaLocked) : 0;
+            if (cash < 0 && oaFree > 0) {
+                const draw = Math.min(-cash, oaFree);
+                cash += draw;
+                oaDrawn += draw;
+                oa -= draw;
+                oaFree -= draw;
+            }
+            const bank = cash;
+            const liquidAssets = bank + profile.marketAssets + cpfRow.cpfInvestments + oaFree;
+            const estateEquivalent = bank + profile.marketAssets + cpfRow.cpfInvestments + oa + cpfRow.ma + cpfRow.premiumEquivalent;
+            cash += netAnnual + Math.max(0, cash) * CASH_YIELD;
+            return {
+                yearOffset: index,
+                survival: adjustedSurvival[Math.min(adjustedSurvival.length - 1, index)] ?? 0,
+                mortalityState: frailty.state,
+                ...cpfRow,
+                oa,
+                bank,
+                cpfPayoutAnnual: cpfRow.payoutAnnual,
+                basicSpendAnnual,
+                discretionaryAnnual,
+                medicalGross: medical.gross,
+                insurerPaid: medical.insurerPaid,
+                medisavePaid: medical.medisavePaid,
+                medicalCash: medical.cashOutOfPocket,
+                emergencyExpected: medical.expectedEmergency,
+                emergencyMinimum: emergency.minimum,
+                emergencyBalanced: emergency.balanced,
+                emergencyConservative: emergency.conservative,
+                totalSpendAnnual,
+                grossIncomeAnnual,
+                netAnnual,
+                liquidAssets,
+                estateEquivalent,
+                taxSavingsAnnual: familyTopups.reduce((sum, row) => sum + row.modeledTaxSaved, 0),
+                basicCoverage: grossIncomeAnnual >= basicSpendAnnual,
+                totalCoverage: grossIncomeAnnual >= totalSpendAnnual,
+            };
+        });
+        return { cpfLedger, rows };
+    };
+    // The ledger does not see spending, so on its own it would go on making the yearly
+    // top-up from cash that has run out. Run once, find the first year with no cash
+    // left, and run again with the top-ups stopping there.
+    let built = build(Number.POSITIVE_INFINITY);
+    if ((plan.recurringTopupAnnual || 0) > 0) {
+        const dry = built.rows.findIndex((row, index) => index > 0 && row.bank <= 0);
+        if (dry > 0)
+            built = build(dry);
+    }
+    const { cpfLedger, rows } = built;
     const lifestyle = buildLifestyleEquivalents(profile.discretionarySpendAnnual);
     const latestEmergency = rows[0]?.emergencyBalanced || 0;
     const emergencyGap = latestEmergency - (rows[0]?.liquidAssets || 0);

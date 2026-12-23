@@ -2,7 +2,7 @@ import type { CpfPolicyResolution, FamilyTopupModel, PlanData, ProfileData } fro
 export declare function buildCpfLedger(profile: ProfileData, plan: PlanData, mortalityYears?: number, familyRows?: Array<FamilyTopupModel & {
     activeYears?: number;
     allowedTopup?: number;
-}>, now?: Date): {
+}>, now?: Date, ownTopupsStopAtRow?: number): {
     initialPayout: number;
     premiumAtStart: number;
     startAge: number;

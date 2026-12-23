@@ -34,6 +34,7 @@ export interface LongevityCheck {
 export interface DecisionAnalysis {
     spendNowMonthly: number;
     comparedAtSpendMonthly: number;
+    comparedLevelHolds: boolean;
     bestOkAtEnteredSpend: number;
     target: number;
     ranked: StrategyOutcome[];
@@ -44,6 +45,14 @@ export interface DecisionAnalysis {
     samePlanAlternatives: StrategyOutcome[];
     startAt65: StrategyOutcome;
     noTopup: StrategyOutcome;
+    bestWithTopup: StrategyOutcome | null;
+    ongoing: {
+        ownAnnual: number;
+        familyAnnual: number;
+        supportMonthly: number;
+    };
+    calibration: number;
+    calibrationClamped: boolean;
     escalatingVsStandard: PairComparison;
     deferVs65: PairComparison;
     longevity: LongevityCheck[];
@@ -57,7 +66,7 @@ export interface DecisionOptions {
     now?: Date;
 }
 export declare function createDecisionSearch(profile: ProfileData, plan: PlanData, options?: DecisionOptions): {
-    total: number;
+    readonly total: number;
     readonly done: number;
     step(): boolean;
     result(): DecisionAnalysis | null;

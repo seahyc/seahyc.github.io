@@ -1,4 +1,4 @@
-import type { CpfPlanType, Sex } from "../types.js";
+import type { CpfPlanType, Sex, ProfileData } from "../types.js";
 export interface CpfPayoutAnchor {
     raAt55: number;
     raAt65: number;
@@ -30,3 +30,6 @@ export interface CpfLifePlanConfig {
 }
 export declare const CPF_LIFE_PLANS: Record<CpfPlanType, CpfLifePlanConfig>;
 export declare function estimatePlanPayout(planType: CpfPlanType, premium: number, startAge: number, sex: Sex): number;
+export declare function premiumForPayout(planType: CpfPlanType, monthly: number, startAge: number, sex: Sex): number;
+export declare function isReceivingCpfLife(profile: ProfileData, exactAge: number): boolean;
+export declare function premiumBehindReceivedPayout(profile: ProfileData): number;

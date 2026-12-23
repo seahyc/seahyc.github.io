@@ -28,17 +28,27 @@ export function projectRaBalance(ra, oa, ma, years) {
 // balances and no further top-ups). Every plan and start age is then scaled by the same
 // ratio, so the comparison between options stays the model's and the level is CPF's.
 export function calibrationFactor(profile, now = new Date()) {
-    if (!(profile.observedCpfPayout > 0) || !profile.observedCpfPlan)
+    const raw = rawCalibrationRatio(profile, now);
+    if (raw === null)
         return 1;
+    // A ratio far from 1 means the number typed in is not the figure described above
+    // (an old statement, or a payout already being received), so it is not trusted fully.
+    return Math.min(CALIBRATION_MAX, Math.max(CALIBRATION_MIN, raw));
+}
+export const CALIBRATION_MIN = 0.75;
+export const CALIBRATION_MAX = 1.25;
+// The member's CPF figure over the model's figure for the same thing, before any
+// limit is applied. null when no figure was entered.
+export function rawCalibrationRatio(profile, now = new Date()) {
+    if (!(profile.observedCpfPayout > 0) || !profile.observedCpfPlan)
+        return null;
     const exactAge = getExactAge(profile.birthDate, now);
     const yearsToStart = Math.max(0, CPF_LIFE_MIN_START_AGE - exactAge);
     const premium = projectRaBalance(profile.ra, profile.oa, profile.ma, yearsToStart);
     const modelled = estimatePlanPayout(profile.observedCpfPlan, premium, Math.max(CPF_LIFE_MIN_START_AGE, Math.min(CPF_LIFE_MAX_START_AGE, exactAge)), profile.sex);
     if (!(modelled > 0))
-        return 1;
-    // A ratio far from 1 means the number typed in is not the figure described above
-    // (an old statement, or a payout already being received), so it is not trusted fully.
-    return Math.min(1.25, Math.max(0.75, profile.observedCpfPayout / modelled));
+        return null;
+    return profile.observedCpfPayout / modelled;
 }
 export function cpfLifeStartPayout(planType, premium, startAge, sex, calibration = 1) {
     return Math.max(0, estimatePlanPayout(planType, premium, startAge, sex) * calibration);

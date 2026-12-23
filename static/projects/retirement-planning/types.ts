@@ -83,6 +83,9 @@ export interface ProfileData {
   discretionarySpendAnnual: number;
   observedCpfPayout: number;
   observedCpfPlan: CpfPlanType;
+  // True when the member is already receiving CPF LIFE payouts: the figure above is
+  // then the payout being received, and the plan and start age are settled.
+  receivingCpfLife?: boolean;
   propertyPledge: boolean;
   cpfCohortYear: number;
   insurance: InsuranceProfile;

@@ -1,11 +1,14 @@
 import { getCurrentPolicyYear, resolveCpfYear } from "./cpf-years.js";
+import { CPF_LIFE_PLANS, isReceivingCpfLife, premiumBehindReceivedPayout } from "./cpf-life-plans.js";
 import type { ConstraintSet, PlanData, ProfileData, ValidationResult } from "../types.js";
 
 export function getCpfConstraints(profile: ProfileData, plan: PlanData, year = profile.cpfCohortYear || getCurrentPolicyYear()): ConstraintSet {
   const policy = resolveCpfYear(year);
   const normalizedRa = Math.max(0, profile.ra);
   const normalizedMa = Math.max(0, profile.ma);
-  const totalTopupRoom = Math.max(0, policy.ers - normalizedRa);
+  // For a member already receiving payouts, the premium paid counts against the
+  // Enhanced Retirement Sum (ERS) as well as what sits in the RA today.
+  const totalTopupRoom = Math.max(0, policy.ers - retirementSavingsSetAside(profile, normalizedRa));
   const topupCashCap = Math.max(0, Math.min(profile.bankCash, totalTopupRoom));
   // A one-off top-up may also be a transfer from the Ordinary Account (OA), unless the
   // plan says cash only.
@@ -78,4 +81,15 @@ export function normalizePlanToConstraints(profile: ProfileData, plan: PlanData,
 
 function clamp(value: number, low: number, high: number): number {
   return Math.min(high, Math.max(low, Number.isFinite(value) ? value : low));
+}
+
+// RA savings that count against the ERS: the balance, plus the CPF LIFE premium when
+// payouts have begun (for the Basic plan most of the premium is still in the RA).
+export function retirementSavingsSetAside(profile: ProfileData, ra = Math.max(0, profile.ra), now: Date = new Date()): number {
+  const birth = new Date(profile.birthDate);
+  const exactAge = Number.isNaN(birth.getTime()) ? 0 : (now.getTime() - birth.getTime()) / (365.2425 * 24 * 3600 * 1000);
+  if (!isReceivingCpfLife(profile, exactAge)) return ra;
+  const premium = premiumBehindReceivedPayout(profile);
+  if ((profile.observedCpfPlan || "standard") === "basic") return Math.max(premium, ra + premium * (CPF_LIFE_PLANS.basic.annuityShare ?? 0.15));
+  return ra + premium;
 }
