@@ -1,10 +1,18 @@
 import { getCurrentPolicyYear, resolveCpfYear } from "./cpf-years.js";
+import { CPF_LIFE_PLANS, isReceivingCpfLife, premiumBehindReceivedPayout } from "./cpf-life-plans.js";
 export function getCpfConstraints(profile, plan, year = profile.cpfCohortYear || getCurrentPolicyYear()) {
     const policy = resolveCpfYear(year);
     const normalizedRa = Math.max(0, profile.ra);
     const normalizedMa = Math.max(0, profile.ma);
-    const totalTopupRoom = Math.max(0, policy.ers - normalizedRa);
+    // For a member already receiving payouts, the premium paid counts against the
+    // Enhanced Retirement Sum (ERS) as well as what sits in the RA today.
+    const totalTopupRoom = Math.max(0, policy.ers - retirementSavingsSetAside(profile, normalizedRa));
     const topupCashCap = Math.max(0, Math.min(profile.bankCash, totalTopupRoom));
+    // A one-off top-up may also be a transfer from the Ordinary Account (OA), unless the
+    // plan says cash only.
+    const topupFundingCap = plan.topupSource === "cash"
+        ? topupCashCap
+        : Math.max(0, Math.min(Math.max(0, profile.bankCash) + Math.max(0, profile.oa), totalTopupRoom));
     const maOverflow = Math.max(0, normalizedMa - policy.bhs);
     return {
         year,
@@ -13,6 +21,7 @@ export function getCpfConstraints(profile, plan, year = profile.cpfCohortYear ||
         remainingErsRoom: totalTopupRoom,
         totalTopupRoom,
         topupCashCap,
+        topupFundingCap,
         maOverflow,
         brs: policy.brs,
         bhs: policy.bhs,
@@ -33,8 +42,8 @@ export function validatePlan(profile, plan, year = profile.cpfCohortYear || getC
         issues.push("CPF and cash balances cannot be negative.");
     if (oneOffRequested > constraints.remainingErsRoom)
         issues.push("One-off top-up exceeds remaining ERS room.");
-    if (oneOffRequested > constraints.topupCashCap && plan.topupSource === "cash")
-        issues.push("One-off cash top-up exceeds available cash or remaining ERS room.");
+    if (oneOffRequested > constraints.topupFundingCap)
+        issues.push(plan.topupSource === "cash" ? "One-off cash top-up exceeds available cash or remaining ERS room." : "One-off top-up exceeds OA savings plus cash, or remaining ERS room.");
     if (recurringRequested > Math.max(constraints.remainingErsRoom, constraints.topupCashCap))
         issues.push("Recurring top-up assumption exceeds current plausible annual room.");
     if (allocationTotal > 100)
@@ -60,7 +69,7 @@ export function normalizePlanToConstraints(profile, plan, year = profile.cpfCoho
     const normalizedPlan = {
         ...plan,
         payoutStartAge: clamp(plan.payoutStartAge, 65, 70),
-        oneOffTopup: clamp(plan.oneOffTopup, 0, plan.topupSource === "cash" ? constraints.topupCashCap : constraints.remainingErsRoom),
+        oneOffTopup: clamp(plan.oneOffTopup, 0, constraints.topupFundingCap),
         recurringTopupAnnual: clamp(plan.recurringTopupAnnual, 0, Math.max(constraints.remainingErsRoom, constraints.topupCashCap)),
         fixedIncomeAllocationPct: clamp(plan.fixedIncomeAllocationPct, 0, 100),
         equityAllocationPct: clamp(plan.equityAllocationPct, 0, 100),
@@ -76,4 +85,16 @@ export function normalizePlanToConstraints(profile, plan, year = profile.cpfCoho
 }
 function clamp(value, low, high) {
     return Math.min(high, Math.max(low, Number.isFinite(value) ? value : low));
+}
+// RA savings that count against the ERS: the balance, plus the CPF LIFE premium when
+// payouts have begun (for the Basic plan most of the premium is still in the RA).
+export function retirementSavingsSetAside(profile, ra = Math.max(0, profile.ra), now = new Date()) {
+    const birth = new Date(profile.birthDate);
+    const exactAge = Number.isNaN(birth.getTime()) ? 0 : (now.getTime() - birth.getTime()) / (365.2425 * 24 * 3600 * 1000);
+    if (!isReceivingCpfLife(profile, exactAge))
+        return ra;
+    const premium = premiumBehindReceivedPayout(profile);
+    if ((profile.observedCpfPlan || "standard") === "basic")
+        return Math.max(premium, ra + premium * (CPF_LIFE_PLANS.basic.annuityShare ?? 0.15));
+    return ra + premium;
 }

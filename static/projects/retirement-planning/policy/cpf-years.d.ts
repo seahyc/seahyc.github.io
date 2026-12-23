@@ -13,3 +13,4 @@ export declare const CPF_POLICY_SOURCES: Record<number, CpfPolicySource[]>;
 export declare const CPF_POLICY_BY_YEAR: Record<number, CpfPolicyYear>;
 export declare function resolveCpfYear(year: number): CpfPolicyYear;
 export declare function resolveCpfPolicyTrace(year: number): CpfPolicyResolution[];
+export declare function cohortFullRetirementSum(birthYear: number): number;

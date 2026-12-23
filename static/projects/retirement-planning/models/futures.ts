@@ -31,9 +31,13 @@ export function sampleDeathAge(hazards: number[], rows: PlanRunResult["rows"], r
   return last?.age ?? 0;
 }
 
-// Pinned seed: same profile+plan always produce the same futures (spec §4).
+// Pinned seed: the same person always meets the same futures (spec §4). The seed
+// depends on who she is, not on the choices being compared or the spending level, so
+// two strategies differ only by what they do in each future: "82 of 100" against
+// "75 of 100" is then a real difference, not two different sets of dice.
 export function defaultSeed(profile: ProfileData, plan: PlanData): number {
-  return hashSeed(JSON.stringify([profile, plan]));
+  void plan;
+  return hashSeed(JSON.stringify([profile.birthDate, profile.sex]));
 }
 
 export interface FuturesOptions {
@@ -97,6 +101,15 @@ export function simulateFutures(
   const hazards = deriveHazards(rows);
   const marketBase = (profile.marketAssets || 0) + (profile.cpfInvestments || 0);
 
+  // Plain number columns: the per-path loop below runs paths x years times, and reading
+  // the wide row objects there costs far more than the arithmetic.
+  const n = rows.length;
+  const ages = rows.map((row) => row.age);
+  const medicalCash = rows.map((row) => row.medicalCash);
+  const anchorLiquid = rows.map((row) => row.liquidAssets);
+  const floor = rows.map((row) => row.emergencyMinimum);
+  const lastAge = ages[n - 1] ?? 0;
+
   const liquidByYear: number[][] = rows.map(() => []);
   const redFutures: RedFuture[] = [];
   const samplePaths: SamplePath[] = [];
@@ -104,37 +117,45 @@ export function simulateFutures(
   let okCount = 0;
 
   for (let p = 0; p < paths; p += 1) {
-    const deathAge = sampleDeathAge(hazards, rows, rng);
+    let deathAge = lastAge;
+    for (let i = 0; i < n; i += 1) {
+      if (rng() < (hazards[i] ?? 1)) {
+        deathAge = ages[i] ?? lastAge;
+        break;
+      }
+    }
     deathAges.push(deathAge);
     // Re-anchor on the deterministic, now-draining liquidAssets (cashflow.ts threads
-    // Σ netAnnual into each row). The income−spend drain therefore lives entirely in
+    // net cashflow into each row). The income−spend drain therefore lives entirely in
     // rows[y].liquidAssets; here we add ONLY the stochastic deviations around it —
     // medical out-of-pocket above/below its expected cash, and market deviation
     // around the ledger's baked-in 2% — so consumption is never double-counted.
     let cumDelta = 0;
     let breachAge: number | null = null;
-    let minLiquid = rows[0]?.liquidAssets ?? 0;
+    let minLiquid = anchorLiquid[0] ?? 0;
     let medicalShockAtBreach = false;
+    const keepPoints = samplePaths.length < MAX_SAMPLE_PATHS;
     const points: Array<{ age: number; liquid: number }> = [];
 
-    for (let y = 0; y < rows.length; y += 1) {
-      const row = rows[y];
-      if (!row || row.age > deathAge) break;
-      const medicalDraw = row.medicalCash * lognormalMultiplier(rng, MEDICAL_SIGMA);
+    for (let y = 0; y < n; y += 1) {
+      const age = ages[y] as number;
+      if (age > deathAge) break;
+      const expectedMedical = medicalCash[y] as number;
+      const medicalDraw = expectedMedical * lognormalMultiplier(rng, MEDICAL_SIGMA);
       const marketDelta = marketBase * (normal(rng, MARKET_MEAN, MARKET_SD) - MARKET_MEAN);
-      // The anchor row.liquidAssets already drains the deterministic medicalCash (via
-      // netAnnual). The stochastic adjustment REPLACES that with the actual medicalDraw:
+      // The anchor already drains the deterministic medicalCash (via netAnnual). The
+      // stochastic adjustment REPLACES that with the actual medicalDraw:
       // contribution = −medicalDraw − (−medicalCash) = (medicalCash − medicalDraw). A
       // shock (medicalDraw > medicalCash) therefore lowers liquid, as it must — never
       // double-counting or inverting the drain.
-      cumDelta += (row.medicalCash - medicalDraw) + marketDelta;
-      const liquid = row.liquidAssets + cumDelta;
-      points.push({ age: row.age, liquid });
-      liquidByYear[y]?.push(liquid);
+      cumDelta += (expectedMedical - medicalDraw) + marketDelta;
+      const liquid = (anchorLiquid[y] as number) + cumDelta;
+      if (keepPoints) points.push({ age, liquid });
+      (liquidByYear[y] as number[]).push(liquid);
       if (liquid < minLiquid) minLiquid = liquid;
-      if (breachAge === null && liquid < row.emergencyMinimum) {
-        breachAge = row.age;
-        medicalShockAtBreach = medicalDraw > row.medicalCash * SHOCK_FLAG_MULTIPLIER;
+      if (breachAge === null && liquid < (floor[y] as number)) {
+        breachAge = age;
+        medicalShockAtBreach = medicalDraw > expectedMedical * SHOCK_FLAG_MULTIPLIER;
       }
     }
 
@@ -149,7 +170,7 @@ export function simulateFutures(
           : "market";
       redFutures.push({ deathAge, breachAge: breachAge as number, minLiquid, cause });
     }
-    if (samplePaths.length < MAX_SAMPLE_PATHS) samplePaths.push({ deathAge, ok, points });
+    if (keepPoints) samplePaths.push({ deathAge, ok, points });
   }
 
   const bands: FutureBand[] = [];
