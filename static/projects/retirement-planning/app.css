@@ -1912,7 +1912,7 @@
 .rp-stress-list li { display: flex; gap: 0.5rem; align-items: baseline; }
 .rp-stress-list b { font-weight: 600; color: var(--rp-ink); }
 .rp-stress-mark { flex: none; width: 1.1rem; text-align: center; font-weight: 700; color: var(--fut-tint); }
-.rp-stress-list li.moved .rp-stress-mark { color: var(--rp-warn); }
+.rp-stress-list li.moved .rp-stress-mark, .rp-stress-list li.strained .rp-stress-mark { color: var(--rp-warn); }
 .rp-verdict-note { font-size: 0.86rem; color: var(--rp-muted); line-height: 1.5; }
 .rp-verdict-more .rp-verdict-note { margin-top: 0.5rem; }
 @media (max-width: 720px) {

@@ -512,6 +512,12 @@ export interface StressResult {
   // Null when no strategy lasts in this case, so the search ranks nothing.
   option: StrategyOption | null;
   okOf100: number;
+  // True when this case's spending cannot be carried by any strategy, so its answer
+  // was worked out at the lower level given here. `bestOkAtSpend` is how many futures
+  // of 100 last at the case's own spending under the best strategy.
+  lowered: boolean;
+  comparedAtSpendMonthly: number;
+  bestOkAtSpend: number;
   // The step for today points the same way: money moved into the RA in both, or in
   // neither. The amount may differ.
   moveHolds: boolean;
@@ -571,12 +577,17 @@ export function stressCases(profile: ProfileData, plan: PlanData, now = new Date
   return cases;
 }
 
+function wasLowered(analysis: DecisionAnalysis): boolean {
+  return analysis.comparedAtSpendMonthly < analysis.spendNowMonthly - 1;
+}
+
 function rankedNothing(analysis: DecisionAnalysis): boolean {
-  return analysis.comparedAtSpendMonthly < analysis.spendNowMonthly - 1 && !analysis.comparedLevelHolds;
+  return wasLowered(analysis) && !analysis.comparedLevelHolds;
 }
 
 export function compareToBase(id: StressId, base: DecisionAnalysis, other: DecisionAnalysis): StressResult {
-  if (rankedNothing(other)) return { id, option: null, okOf100: other.recommended.okOf100, moveHolds: false, sameMove: false, samePlan: false, sameAge: false };
+  const level = { lowered: wasLowered(other), comparedAtSpendMonthly: other.comparedAtSpendMonthly, bestOkAtSpend: other.bestOkAtEnteredSpend };
+  if (rankedNothing(other)) return { id, option: null, okOf100: other.recommended.okOf100, ...level, moveHolds: false, sameMove: false, samePlan: false, sameAge: false };
   const a = base.recommended.option;
   const b = other.recommended.option;
   const tolerance = Math.max(SAME_MOVE_FLOOR, a.oneOffTopup * SAME_MOVE_SHARE);
@@ -586,6 +597,7 @@ export function compareToBase(id: StressId, base: DecisionAnalysis, other: Decis
     id,
     option: b,
     okOf100: other.recommended.okOf100,
+    ...level,
     moveHolds: bothNone || bothSome,
     sameMove: bothNone || (bothSome && Math.abs(a.oneOffTopup - b.oneOffTopup) <= tolerance),
     samePlan: a.cpfPlan === b.cpfPlan,
@@ -596,7 +608,15 @@ export function compareToBase(id: StressId, base: DecisionAnalysis, other: Decis
 // Runs the stress cases one strategy at a time, like the main search, so a browser
 // stays responsive. `results()` grows as each case finishes.
 export function createStressCheck(profile: ProfileData, plan: PlanData, base: DecisionAnalysis, options: DecisionOptions = {}) {
-  const cases = rankedNothing(base) ? [] : stressCases(profile, plan, options.now ?? new Date());
+  // When the base answer was worked out at a lower spending level than the one
+  // entered, the cases move that level. Moving the entered one would land every case
+  // back on the same sustainable level and test nothing.
+  let around = profile;
+  if (wasLowered(base) && base.spendNowMonthly > 0) {
+    const factor = base.comparedAtSpendMonthly / base.spendNowMonthly;
+    around = { ...structuredClone(profile), basicSpendMonthly: profile.basicSpendMonthly * factor, discretionarySpendAnnual: profile.discretionarySpendAnnual * factor };
+  }
+  const cases = rankedNothing(base) ? [] : stressCases(around, plan, options.now ?? new Date());
   const results: StressResult[] = [];
   let search: DecisionSearch | null = null;
   return {

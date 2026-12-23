@@ -8,9 +8,11 @@ import type { PlanData, ProfileData } from "./types.js";
 // without an account.
 //
 // A link is input from outside. Only fields the planner already has are read, each
-// must be of the type the planner expects, and text may not contain markup.
+// must be of the type the planner expects, numbers must be in a sane range, and the
+// characters that markup is made of are taken out of text.
 
 export interface SharedPlan {
+  // Empty when the link carries no usable name.
   name: string;
   profile: ProfileData;
   plan: Omit<PlanData, "id" | "profileId">;
@@ -19,8 +21,33 @@ export interface SharedPlan {
 const PREFIX = "p=";
 const MAX_FRAGMENT = 20000;
 const MAX_LIST = 20;
-const SAFE_TEXT = /^[^<>&"'`\\]{0,200}$/;
+const MAX_TEXT = 200;
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
+// Names every object carries. Text equal to one of these could reach an inherited
+// property where the planner looks something up by name.
+const RESERVED = ["__proto__", "constructor", "prototype", "toString", "valueOf", "hasOwnProperty"];
+
+// Amounts are dollars and never negative. A few fields have tighter natural limits;
+// a figure outside its range is ignored, because some of them drive loops.
+const AMOUNT_RANGE: [number, number] = [0, 100_000_000];
+const RANGES: Record<string, [number, number]> = {
+  heightCm: [50, 250],
+  weightKg: [20, 300],
+  cpfInvestmentReturnPct: [-20, 30],
+  fixedIncomeAllocationPct: [0, 100],
+  equityAllocationPct: [0, 100],
+  payoutStartAge: [65, 70],
+  marginalTaxRate: [0, 1],
+  activeYears: [0, 60],
+};
+
+// Markup characters are removed, and an apostrophe or ampersand is swapped for a
+// look-alike, so that "Ah Ma's plan" arrives readable instead of being thrown away.
+function cleanText(text: string): string | null {
+  const cleaned = text.replace(/'/g, "’").replace(/&/g, "＆").replace(/[<>"`\\\u0000-\u001f]/g, "").trim();
+  if (cleaned.length > MAX_TEXT || RESERVED.includes(cleaned)) return null;
+  return cleaned;
+}
 
 const CHOICES: Record<string, string[]> = {
   sex: ["female", "male"],
@@ -60,18 +87,25 @@ function fromBase64Url(text: string): string {
 // Takes `incoming` only where it has the shape of `template`; anything else keeps the
 // template's value.
 function adopt<T>(template: T, incoming: unknown, key = ""): T {
-  if (typeof template === "number") return (typeof incoming === "number" && Number.isFinite(incoming) ? incoming : template) as T;
+  if (typeof template === "number") {
+    const [low, high] = RANGES[key] ?? AMOUNT_RANGE;
+    return (typeof incoming === "number" && Number.isFinite(incoming) && incoming >= low && incoming <= high ? incoming : template) as T;
+  }
   if (typeof template === "boolean") return (typeof incoming === "boolean" ? incoming : template) as T;
   if (typeof template === "string") {
-    if (typeof incoming !== "string" || !SAFE_TEXT.test(incoming)) return template;
-    if (CHOICES[key] && !CHOICES[key].includes(incoming)) return template;
-    if (key === "birthDate" && !(DATE.test(incoming) && !Number.isNaN(new Date(incoming).getTime()))) return template;
-    return incoming as T;
+    if (typeof incoming !== "string") return template;
+    if (CHOICES[key]) return (CHOICES[key].includes(incoming) ? incoming : template) as T;
+    if (key === "birthDate") {
+      const year = Number(incoming.slice(0, 4));
+      const valid = DATE.test(incoming) && !Number.isNaN(new Date(incoming).getTime()) && year >= 1900 && year <= new Date().getFullYear();
+      return (valid ? incoming : template) as T;
+    }
+    return (cleanText(incoming) ?? template) as T;
   }
   if (Array.isArray(template)) {
     if (!Array.isArray(incoming)) return template;
-    // Lists hold plain text unless named above. A blank template, so that a rejected
-    // entry comes back empty and is dropped rather than replaced by a default.
+    // Lists hold plain text unless named above. A blank template, so that an entry
+    // with nothing usable in it comes back empty and is dropped, not replaced by a default.
     const entry = LIST_ENTRY[key] ?? "";
     return incoming.slice(0, MAX_LIST)
       .filter((item) => typeof item === typeof entry)
@@ -126,10 +160,12 @@ export function decodeShare(fragment: string): SharedPlan | null {
     const payload = JSON.parse(fromBase64Url(text.slice(PREFIX.length))) as { v?: unknown; n?: unknown; p?: unknown; s?: unknown };
     if (!payload || typeof payload !== "object" || payload.v !== 1) return null;
     const profile = adopt(structuredClone(DEFAULT_PROFILE.profile), payload.p ?? {});
+    // The policy year is this device's business, not the link's.
+    profile.cpfCohortYear = DEFAULT_PROFILE.profile.cpfCohortYear;
     const receiving = (payload.p as Record<string, unknown> | undefined)?.receivingCpfLife;
     if (typeof receiving === "boolean") profile.receivingCpfLife = receiving;
     const plan = adopt(structuredClone(planSettings(DEFAULT_PROFILE.plans[0] as Omit<PlanData, "id" | "profileId">)), payload.s ?? {}) as unknown as Omit<PlanData, "id" | "profileId">;
-    const name = typeof payload.n === "string" && SAFE_TEXT.test(payload.n) && payload.n.trim() ? payload.n.trim().slice(0, 60) : DEFAULT_PROFILE.name;
+    const name = typeof payload.n === "string" ? (cleanText(payload.n) ?? "").slice(0, 60) : "";
     return { name, profile, plan };
   } catch {
     return null;

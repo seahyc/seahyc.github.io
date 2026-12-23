@@ -85,6 +85,9 @@ export interface StressResult {
     id: StressId;
     option: StrategyOption | null;
     okOf100: number;
+    lowered: boolean;
+    comparedAtSpendMonthly: number;
+    bestOkAtSpend: number;
     moveHolds: boolean;
     sameMove: boolean;
     samePlan: boolean;

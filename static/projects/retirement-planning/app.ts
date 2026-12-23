@@ -1,4 +1,4 @@
-import { AI_MODES, APPENDIX_PRESETS, DEFAULT_DESTINATION_COSTS, QUICK_ACTIONS } from "./constants.js";
+import { AI_MODES, APPENDIX_PRESETS, DEFAULT_DESTINATION_COSTS, DEFAULT_PROFILE, QUICK_ACTIONS } from "./constants.js";
 import { loadState, saveState, wipeState } from "./storage.js";
 import { createProfile, duplicateProfile, deleteProfile } from "./profile-manager.js";
 import { createPlan, duplicatePlan, deletePlan } from "./plan-manager.js";
@@ -9,7 +9,7 @@ import { CASH_YIELD, SPENDING_INFLATION, runPlan } from "./models/cashflow.js";
 import { getCurrentPolicyYear } from "./policy/cpf-years.js";
 import { computeCpfLifeInitial } from "./models/cpf-ledger.js";
 import { createDecisionSearch, createStressCheck, decisionCacheKey, STRESS_SAVINGS_SHARE, STRESS_SPEND_SHARE, type DecisionAnalysis, type DecisionSearch, type StrategyOption, type StrategyOutcome, type StressCheck, type StressResult } from "./models/cpf-decision.js";
-import { decodeShare, encodeShare } from "./share-link.js";
+import { decodeShare, encodeShare, type SharedPlan } from "./share-link.js";
 import { buildLifestyleEquivalents } from "./models/lifestyle-equivalents.js";
 import { buildBaselineSurvival } from "./models/mortality-baseline.js";
 import { buildSensitivityDiagnostics, computeRecommendations } from "./models/optimizer.js";
@@ -201,34 +201,71 @@ function requireState(): AppState {
 
 async function boot() {
   state = await loadState();
-  const adopted = adoptSharedLink(state);
   sanitizeLoadedState(state);
-  if (adopted) await saveState(state);
   aiCaps = await detectAiCapabilities();
   apiConfig = loadApiConfig();
-  render();
-  if (adopted) showToast("success", t("已载入链接里的资料", "Loaded the figures from the link."));
+  if (!(await loadFromLink())) render();
+  // A link pasted into a tab that already shows the planner changes only the "#"
+  // part, which does not reload the page.
+  window.addEventListener("hashchange", () => {
+    void loadFromLink();
+  });
 }
 
 // A private link (see share-link.ts) puts one person's figures after the "#". They
 // are loaded into this browser and the "#" part is dropped from the address at once,
 // so the figures do not linger in the address bar, the history or a screenshot.
-function adoptSharedLink(target: AppState): boolean {
-  if (!window.location.hash.startsWith("#p=")) return false;
+// Returns true when the page was rendered here.
+async function loadFromLink(): Promise<boolean> {
+  if (!state || !window.location.hash.startsWith("#p=")) return false;
   const shared = decodeShare(window.location.hash);
   window.history.replaceState(null, "", window.location.pathname + window.location.search);
-  if (!shared) return false;
+  const failed = t("这个链接读不了", "That link could not be read.");
+  if (!shared) {
+    render();
+    showToast("error", failed);
+    return true;
+  }
+  // Nothing is saved until the page has drawn with the new figures. If they break
+  // the planner, the saved state is still the old one.
+  const before = structuredClone(state);
+  const wasOnboarded = isOnboarded();
+  try {
+    adoptShared(state, shared);
+    sanitizeLoadedState(state);
+    markOnboarded();
+    render();
+    await saveState(state);
+    showToast("success", t("已载入链接里的资料", "Loaded the figures from the link."));
+  } catch (error) {
+    console.warn("Could not load the figures from the link.", error);
+    state = before;
+    if (!wasOnboarded) {
+      try {
+        window.localStorage.removeItem(ONBOARDED_KEY);
+      } catch {
+        /* private mode */
+      }
+    }
+    render();
+    showToast("error", failed);
+  }
+  return true;
+}
+
+function adoptShared(target: AppState, shared: SharedPlan): void {
   // Opening the same link twice updates that person instead of adding a second copy.
-  const record = target.profiles.find((item) => item.name === shared.name) ?? createProfile(target);
-  record.name = shared.name;
-  record.profile = shared.profile;
+  // The sample profile's name is never matched: most people never rename it, so their
+  // own figures sit under it and must not be overwritten by someone else's.
+  const name = shared.name && shared.name !== DEFAULT_PROFILE.name ? shared.name : t("收到的资料", "Shared figures");
+  const record = target.profiles.find((item) => item.name === name) ?? createProfile(target);
   const plan = target.plans.find((item) => item.profileId === record.id);
-  if (!plan) return false;
+  if (!plan) throw new Error("No plan for the shared profile.");
+  record.name = name;
+  record.profile = shared.profile;
   Object.assign(plan, shared.plan);
   target.activeProfileId = record.id;
   target.activePlanId = plan.id;
-  markOnboarded();
-  return true;
 }
 
 function render(): void {
@@ -1320,7 +1357,8 @@ function renderStress(analysis: DecisionAnalysis, stress: StressCheck): string {
   if (stress.total === 0) return "";
   const base = analysis.recommended.option;
   const results = stress.results();
-  const spend = analysis.spendNowMonthly;
+  // The cases move the spending level the answer was worked out at.
+  const spend = analysis.comparedAtSpendMonthly;
   const label = (id: StressResult["id"]): string => {
     if (id === "spend-up") return t(`每月多花 ${Math.round(STRESS_SPEND_SHARE * 100)}%（${moneyRound(spend * (1 + STRESS_SPEND_SHARE), 50)}）`, `Spending ${Math.round(STRESS_SPEND_SHARE * 100)}% more (${moneyRound(spend * (1 + STRESS_SPEND_SHARE), 50)} a month)`);
     if (id === "spend-down") return t(`每月少花 ${Math.round(STRESS_SPEND_SHARE * 100)}%（${moneyRound(spend * (1 - STRESS_SPEND_SHARE), 50)}）`, `Spending ${Math.round(STRESS_SPEND_SHARE * 100)}% less (${moneyRound(spend * (1 - STRESS_SPEND_SHARE), 50)} a month)`);
@@ -1331,13 +1369,24 @@ function renderStress(analysis: DecisionAnalysis, stress: StressCheck): string {
   // Each case shows its own answer in full, so nothing has to be worked out from a
   // list of differences. A tick means the step for today still points the same way.
   const rows = results.map((item) => {
-    const identical = item.option !== null && item.sameMove && item.samePlan && item.option.payoutStartAge === base.payoutStartAge;
+    const identical = item.option !== null && !item.lowered && item.sameMove && item.samePlan && item.option.payoutStartAge === base.payoutStartAge;
+    // A case whose spending no strategy can carry says so before giving its answer,
+    // which was then worked out at the level the savings can carry.
+    const strained = item.lowered
+      ? t(
+        `这样的开销撑不住（最多 ${item.bestOkAtSpend} / 100 个未来够用）。`,
+        `this spending cannot be carried (the money lasts in at most ${item.bestOkAtSpend} of 100 futures). `,
+      )
+      : "";
     const text = !item.option
-      ? t("不管怎么选，钱都不够用：要先解决的是开销", "the money runs short whatever is chosen: spending is what needs fixing first")
+      ? `${strained}${t("不管怎么选都一样，要先解决的是开销", "No choice of plan changes that: spending is what needs fixing first")}`
       : identical
         ? t("答案不变", "same answer")
-        : strategyLabel(item.option);
-    return `<li class="${item.moveHolds ? "same" : "moved"}"><span class="rp-stress-mark" aria-hidden="true">${item.moveHolds ? "✓" : "△"}</span><span><b>${label(item.id)}${t("：", ": ")}</b>${text}</span></li>`;
+        : item.lowered
+          ? `${strained}${t(`按每月 ${moneyRound(item.comparedAtSpendMonthly, 50)} 来比：`, `Compared at ${moneyRound(item.comparedAtSpendMonthly, 50)} a month: `)}${strategyLabel(item.option)}`
+          : strategyLabel(item.option);
+    const mark = item.lowered || !item.option ? { cls: "strained", sign: "!" } : item.moveHolds ? { cls: "same", sign: "✓" } : { cls: "moved", sign: "△" };
+    return `<li class="${mark.cls}"><span class="rp-stress-mark" aria-hidden="true">${mark.sign}</span><span><b>${label(item.id)}${t("：", ": ")}</b>${text}</span></li>`;
   }).join("");
   let summary: string;
   if (results.length < stress.total) {
@@ -1369,8 +1418,12 @@ function renderStress(analysis: DecisionAnalysis, stress: StressCheck): string {
     }
     const planText = t(`<b>选${planNameLong(base.cpfPlan)}：</b>${count(planHolds)}。`, `<b>The ${planNameLong(base.cpfPlan)}:</b> ${count(planHolds)}.`);
     const ages = ranked.map((item) => (item.option as StrategyOption).payoutStartAge).concat(base.payoutStartAge);
+    // For someone a year older the same wait means a start one year later in age.
+    const sameWait = ranked.some((item) => (item.option as StrategyOption).payoutStartAge !== base.payoutStartAge)
+      ? t(`（实际大一岁的话，是 ${base.payoutStartAge + 1} 岁）`, ` (${base.payoutStartAge + 1} if a year older)`)
+      : "";
     const ageText = ageHolds === n
-      ? t(`<b>${base.payoutStartAge} 岁开始领：</b>${count(ageHolds)}。`, `<b>Payouts from ${base.payoutStartAge}:</b> ${count(ageHolds)}.`)
+      ? t(`<b>${base.payoutStartAge} 岁开始领：</b>${count(ageHolds)}${sameWait}。`, `<b>Payouts from ${base.payoutStartAge}:</b> ${count(ageHolds)}${sameWait}.`)
       : t(
         `<b>几岁开始领：</b>不同情况下从 ${Math.min(...ages)} 到 ${Math.max(...ages)} 岁都有。这一项现在不用定，开始领之前半年才选，到时候再回来看一次。`,
         `<b>The start age:</b> anywhere from ${Math.min(...ages)} to ${Math.max(...ages)} across the cases. It does not have to be settled now: it is chosen about six months before payouts start, so look again then.`,
@@ -3028,7 +3081,8 @@ function sanitizeLoadedState(currentState: AppState): void {
   currentState.profiles.forEach((profileRecord) => {
     // The ledger starts from this year. A profile saved in an earlier year would
     // otherwise keep measuring top-up room against that year's retirement sums.
-    if (!(profileRecord.profile.cpfCohortYear >= policyYear)) profileRecord.profile.cpfCohortYear = policyYear;
+    // A year far ahead is a mistake too, and the policy tables are walked year by year.
+    if (!(profileRecord.profile.cpfCohortYear >= policyYear && profileRecord.profile.cpfCohortYear <= policyYear + 2)) profileRecord.profile.cpfCohortYear = policyYear;
     profileRecord.profile.insurance.rider = sanitizeRiderValue(profileRecord.profile.insurance.rider);
     profileRecord.profile.insurance.carePreference = sanitizeCarePreferenceValue(profileRecord.profile.insurance.carePreference);
   });
