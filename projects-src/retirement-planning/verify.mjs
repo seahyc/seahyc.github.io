@@ -294,4 +294,103 @@ assert.ok(comfortable.recommended.payoutAt90Today >= topFloor * 0.98 - 1e-9, "so
 assert.equal(comfortable.recommended.option.cpfPlan, "escalating", "which is an Escalating plan");
 assert.ok(comfortable.recommended.option.oneOffTopup > 0, "with a top-up");
 
+// The stress check: one input moved per case, and the answer compared with the base.
+const { stressCases, compareToBase, createStressCheck } = await import("../../static/projects/retirement-planning/models/cpf-decision.js");
+const givingFamily = { ...verdictProfile, familyContributors: [{ name: "Child", marginalTaxRate: 0.1, amount: 8_000, cadence: "annual", activeYears: 10 }] };
+const cases = stressCases(givingFamily, { ...verdictPlan, monthlySupport: 500 }, today);
+assert.deepEqual(cases.map((item) => item.id), ["spend-up", "spend-down", "savings-down", "family-stops", "year-older"], "five cases when the family gives and she is under 69");
+const byId = Object.fromEntries(cases.map((item) => [item.id, item]));
+assert.equal(byId["spend-up"].profile.basicSpendMonthly, Math.round(givingFamily.basicSpendMonthly * 1.15), "spending 15% up");
+assert.equal(byId["savings-down"].profile.bankCash, Math.round(givingFamily.bankCash * 0.8), "bank savings a fifth down");
+assert.equal(byId["family-stops"].profile.familyContributors.length, 0, "family top-ups removed");
+assert.equal(byId["family-stops"].plan.monthlySupport, 0, "and family support removed");
+assert.equal(Number(byId["year-older"].profile.birthDate.slice(0, 4)), Number(givingFamily.birthDate.slice(0, 4)) - 1, "born a year earlier");
+assert.equal(givingFamily.familyContributors.length, 1, "the profile passed in is left alone");
+assert.ok(!stressCases({ ...verdictProfile, familyContributors: [] }, { ...verdictPlan, monthlySupport: 0 }, today).some((item) => item.id === "family-stops"), "no family case when the family gives nothing");
+const sameAsBase = compareToBase("spend-up", verdict, verdict);
+assert.ok(sameAsBase.moveHolds && sameAsBase.sameMove && sameAsBase.samePlan && sameAsBase.sameAge, "an identical answer reads as unchanged");
+const shifted = structuredClone(verdict);
+shifted.recommended.option.payoutStartAge += 1;
+assert.equal(compareToBase("spend-up", verdict, shifted).sameAge, false, "a later start age is a change");
+assert.equal(compareToBase("year-older", verdict, shifted).sameAge, true, "except for someone a year older, where it is the same wait");
+shifted.recommended.option.oneOffTopup = 0;
+assert.equal(compareToBase("spend-up", verdict, shifted).moveHolds, verdict.recommended.option.oneOffTopup < 2_000, "dropping the top-up is a change of direction");
+shifted.recommended.option.oneOffTopup = verdict.recommended.option.oneOffTopup + 60_000;
+assert.equal(compareToBase("spend-up", verdict, shifted).sameMove, false, "a much larger top-up is a different amount");
+assert.equal(compareToBase("spend-up", verdict, shifted).moveHolds, verdict.recommended.option.oneOffTopup >= 2_000, "but the same direction when the base also tops up");
+assert.equal(compareToBase("spend-up", verdict, { ...verdict, comparedAtSpendMonthly: verdict.spendNowMonthly * 0.5, comparedLevelHolds: false }).option, null, "a case where nothing lasts ranks nothing");
+// A case whose own spending cannot be carried says so.
+const strainedCase = compareToBase("spend-up", verdict, overspent);
+assert.equal(strainedCase.lowered, true, "spending no strategy can carry is flagged");
+assert.ok(strainedCase.comparedAtSpendMonthly < overspent.spendNowMonthly, "with the level its answer was worked out at");
+assert.equal(strainedCase.bestOkAtSpend, overspent.bestOkAtEnteredSpend);
+assert.equal(sameAsBase.lowered, false);
+// When the base itself was compared at a lower level, the cases move that level.
+const aroundLowered = createStressCheck({ ...verdictProfile, basicSpendMonthly: 3_500, discretionarySpendAnnual: 12_000, familyContributors: [] }, { ...verdictPlan, monthlySupport: 0 }, overspent, { paths: 60, now: today });
+while (!aroundLowered.step());
+const spendDown = aroundLowered.results().find((item) => item.id === "spend-down");
+assert.equal(spendDown.lowered, false, "15% under a level the savings can carry is itself carried");
+assert.ok(Math.abs(spendDown.comparedAtSpendMonthly - overspent.comparedAtSpendMonthly * 0.85) < 2, "and is 15% under that level, not under the spending entered");
+const stress = createStressCheck(verdictProfile, verdictPlan, verdict, { paths: 60, now: today });
+let stressSteps = 0;
+while (!stress.step()) stressSteps += 1;
+assert.equal(stress.results().length, stress.total, "the stress check finishes every case");
+assert.ok(stressSteps > stress.total, "one strategy at a time");
+
+// Private links: the figures survive the round trip, and nothing else gets in.
+const { encodeShare, decodeShare } = await import("../../static/projects/retirement-planning/share-link.js");
+const sharedProfile = { ...structuredClone(DEFAULT_PROFILE.profile), birthDate: "1960-02-03", sex: "female", ra: 123_456, oa: 7_890, receivingCpfLife: true, chronicConditions: ["diabetes"], familyContributors: [{ name: "女儿", marginalTaxRate: 0.07, amount: 4_000, cadence: "annual", activeYears: 5 }] };
+const sharedPlan = { ...structuredClone(DEFAULT_PROFILE.plans[0]), id: "plan-x", profileId: "profile-x", cpfPlan: "escalating", payoutStartAge: 67, oneOffTopup: 50_000, monthlySupport: 300 };
+const fragment = encodeShare("妈妈", sharedProfile, sharedPlan);
+assert.match(fragment, /^p=[A-Za-z0-9_-]+$/, "the link part is safe to put in an address");
+const back = decodeShare(`#${fragment}`);
+assert.equal(back.name, "妈妈", "the name comes back");
+assert.deepEqual(back.profile, sharedProfile, "the profile comes back whole");
+assert.equal(back.plan.payoutStartAge, 67);
+assert.equal(back.plan.oneOffTopup, 50_000);
+assert.equal(back.plan.monthlySupport, 300);
+assert.equal("id" in back.plan, false, "the plan's own id does not travel");
+const hostile = (payload) => `p=${Buffer.from(JSON.stringify(payload)).toString("base64url")}`;
+const bad = decodeShare(hostile({ v: 1, n: "<img src=x onerror=alert(1)>", p: { ra: "lots", sex: "<b>", medications: "<script>1</script>", birthDate: "soon", chronicConditions: ["ok", "<i>"], familyContributors: [{ name: "<x>", amount: 5 }, "junk"], insurance: "none", extra: { deep: true }, __proto__: { polluted: true } }, s: { cpfPlan: "gold", payoutStartAge: "70" } }));
+assert.equal(bad.name, "img src=x onerror=alert(1)", "markup characters are taken out of a name");
+assert.equal(bad.profile.ra, DEFAULT_PROFILE.profile.ra, "text where a number belongs is dropped");
+assert.equal(bad.profile.sex, DEFAULT_PROFILE.profile.sex, "an unknown choice is dropped");
+assert.equal(bad.profile.medications, "script1/script", "and out of other text");
+assert.equal(bad.profile.birthDate, DEFAULT_PROFILE.profile.birthDate, "a date that is not a date is dropped");
+assert.deepEqual(bad.profile.chronicConditions, ["ok", "i"], "and out of list entries");
+assert.deepEqual(bad.profile.familyContributors, [{ name: "x", marginalTaxRate: 0, amount: 5, cadence: "annual", activeYears: 0 }], "list entries that are not of the right kind are dropped");
+assert.deepEqual(bad.profile.insurance, DEFAULT_PROFILE.profile.insurance, "text where a group belongs is dropped");
+assert.equal("extra" in bad.profile, false, "fields the planner does not have are ignored");
+assert.equal({}.polluted, undefined, "and nothing reaches the object prototype");
+assert.equal(bad.plan.cpfPlan, DEFAULT_PROFILE.plans[0].cpfPlan);
+assert.equal(bad.plan.payoutStartAge, DEFAULT_PROFILE.plans[0].payoutStartAge);
+const everyText = JSON.stringify(bad);
+assert.ok(!/[<>"'`&\\]/.test(everyText.replace(/"/g, "")), "no markup character survives anywhere in what a link gives");
+// Text a person would really type arrives readable.
+const typed = decodeShare(hostile({ v: 1, n: "Ah Ma's plan", p: { medications: "St John's wort & statin", familyContributors: [{ name: "Mum's son", amount: 1 }] }, s: { notes: "R&D" } }));
+assert.equal(typed.name, "Ah Ma’s plan", "an apostrophe in a name is kept as a typographic one");
+assert.equal(typed.profile.medications, "St John’s wort ＆ statin");
+assert.equal(typed.profile.familyContributors[0].name, "Mum’s son");
+assert.equal(typed.plan.notes, "R＆D");
+assert.equal(decodeShare(hostile({ v: 1, p: {} })).name, "", "a link without a name says so and does not borrow the sample's");
+// Figures out of range are ignored: some of them drive loops.
+const wild = decodeShare(hostile({ v: 1, n: "x", p: { cpfCohortYear: 1e9, ra: -5, oa: 1e300, bankCash: 1e9, heightCm: 9, birthDate: "0001-01-01", insurance: { shieldProvider: "constructor", shieldPlan: "__proto__" }, familyContributors: [{ name: "a", amount: 1, activeYears: 1e8, marginalTaxRate: 7 }] }, s: { payoutStartAge: 400, equityAllocationPct: 1000 } }));
+assert.equal(wild.profile.cpfCohortYear, DEFAULT_PROFILE.profile.cpfCohortYear, "the policy year never comes from a link");
+assert.equal(wild.profile.ra, DEFAULT_PROFILE.profile.ra, "a negative balance is ignored");
+assert.equal(wild.profile.oa, DEFAULT_PROFILE.profile.oa, "an absurd balance is ignored");
+assert.equal(wild.profile.bankCash, DEFAULT_PROFILE.profile.bankCash);
+assert.equal(wild.profile.heightCm, DEFAULT_PROFILE.profile.heightCm);
+assert.equal(wild.profile.birthDate, DEFAULT_PROFILE.profile.birthDate, "a birth year before 1900 is ignored");
+assert.equal(wild.profile.insurance.shieldProvider, DEFAULT_PROFILE.profile.insurance.shieldProvider, "a name every object inherits is not accepted as text");
+assert.equal(wild.profile.insurance.shieldPlan, DEFAULT_PROFILE.profile.insurance.shieldPlan);
+assert.deepEqual(wild.profile.familyContributors, [{ name: "a", marginalTaxRate: 0, amount: 1, cadence: "annual", activeYears: 0 }]);
+assert.equal(wild.plan.payoutStartAge, DEFAULT_PROFILE.plans[0].payoutStartAge);
+assert.equal(wild.plan.equityAllocationPct, DEFAULT_PROFILE.plans[0].equityAllocationPct);
+const { resolveInsurancePlan } = await import("../../static/projects/retirement-planning/policy/medical-schemes.js");
+assert.doesNotThrow(() => resolveInsurancePlan({ shieldProvider: "constructor", shieldPlan: "__proto__", rider: "none" }), "an insurer named like an inherited property is simply unknown");
+assert.doesNotThrow(() => analyseDecision(wild.profile, { ...verdictPlan, ...wild.plan }, { paths: 20 }), "and a link full of wild figures still gives a planner that runs");
+assert.equal(decodeShare("#p=not-json"), null, "an unreadable link is ignored");
+assert.equal(decodeShare("#results"), null, "an ordinary anchor is ignored");
+assert.equal(decodeShare(hostile({ v: 2, p: {} })), null, "an unknown version is ignored");
+
 console.log("retirement-planning verification passed");

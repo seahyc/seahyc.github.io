@@ -355,3 +355,110 @@ export function decisionCacheKey(profile, plan) {
     void notes;
     return String(hashSeed(JSON.stringify([profile, rest])));
 }
+// The share by which spending and savings are moved in the stress cases.
+export const STRESS_SPEND_SHARE = 0.15;
+export const STRESS_SAVINGS_SHARE = 0.2;
+const STRESS_PATHS = 400;
+const SAME_MOVE_SHARE = 1 / 6;
+const SAME_MOVE_FLOOR = 10000;
+export function stressCases(profile, plan, now = new Date()) {
+    const cases = [];
+    const add = (id, change) => {
+        const p = structuredClone(profile);
+        const s = structuredClone(plan);
+        change(p, s);
+        cases.push({ id, profile: p, plan: s });
+    };
+    const scaleSpend = (factor) => (p) => {
+        p.basicSpendMonthly = Math.round(p.basicSpendMonthly * factor);
+        p.discretionarySpendAnnual = Math.round(p.discretionarySpendAnnual * factor);
+    };
+    if (monthlySpend(profile) > 0) {
+        add("spend-up", scaleSpend(1 + STRESS_SPEND_SHARE));
+        add("spend-down", scaleSpend(1 - STRESS_SPEND_SHARE));
+    }
+    if (profile.bankCash + profile.marketAssets > 0) {
+        add("savings-down", (p) => {
+            p.bankCash = Math.round(p.bankCash * (1 - STRESS_SAVINGS_SHARE));
+            p.marketAssets = Math.round(p.marketAssets * (1 - STRESS_SAVINGS_SHARE));
+        });
+    }
+    const familyGives = profile.familyContributors.some((item) => item.amount > 0 && item.activeYears > 0) || (plan.monthlySupport || 0) > 0;
+    if (familyGives) {
+        add("family-stops", (p, s) => {
+            p.familyContributors = [];
+            s.monthlySupport = 0;
+        });
+    }
+    const born = new Date(profile.birthDate);
+    if (!Number.isNaN(born.getTime())) {
+        const ageNextYear = (now.getTime() - born.getTime()) / (365.25 * 24 * 3600 * 1000) + 1;
+        if (ageNextYear < 70) {
+            add("year-older", (p) => {
+                p.birthDate = `${born.getUTCFullYear() - 1}${p.birthDate.slice(4)}`;
+            });
+        }
+    }
+    return cases;
+}
+function wasLowered(analysis) {
+    return analysis.comparedAtSpendMonthly < analysis.spendNowMonthly - 1;
+}
+function rankedNothing(analysis) {
+    return wasLowered(analysis) && !analysis.comparedLevelHolds;
+}
+export function compareToBase(id, base, other) {
+    const level = { lowered: wasLowered(other), comparedAtSpendMonthly: other.comparedAtSpendMonthly, bestOkAtSpend: other.bestOkAtEnteredSpend };
+    if (rankedNothing(other))
+        return { id, option: null, okOf100: other.recommended.okOf100, ...level, moveHolds: false, sameMove: false, samePlan: false, sameAge: false };
+    const a = base.recommended.option;
+    const b = other.recommended.option;
+    const tolerance = Math.max(SAME_MOVE_FLOOR, a.oneOffTopup * SAME_MOVE_SHARE);
+    const bothNone = a.oneOffTopup < MIN_TOPUP && b.oneOffTopup < MIN_TOPUP;
+    const bothSome = a.oneOffTopup >= MIN_TOPUP && b.oneOffTopup >= MIN_TOPUP;
+    return {
+        id,
+        option: b,
+        okOf100: other.recommended.okOf100,
+        ...level,
+        moveHolds: bothNone || bothSome,
+        sameMove: bothNone || (bothSome && Math.abs(a.oneOffTopup - b.oneOffTopup) <= tolerance),
+        samePlan: a.cpfPlan === b.cpfPlan,
+        sameAge: b.payoutStartAge === a.payoutStartAge || (id === "year-older" && b.payoutStartAge === a.payoutStartAge + 1),
+    };
+}
+// Runs the stress cases one strategy at a time, like the main search, so a browser
+// stays responsive. `results()` grows as each case finishes.
+export function createStressCheck(profile, plan, base, options = {}) {
+    // When the base answer was worked out at a lower spending level than the one
+    // entered, the cases move that level. Moving the entered one would land every case
+    // back on the same sustainable level and test nothing.
+    let around = profile;
+    if (wasLowered(base) && base.spendNowMonthly > 0) {
+        const factor = base.comparedAtSpendMonthly / base.spendNowMonthly;
+        around = { ...structuredClone(profile), basicSpendMonthly: profile.basicSpendMonthly * factor, discretionarySpendAnnual: profile.discretionarySpendAnnual * factor };
+    }
+    const cases = rankedNothing(base) ? [] : stressCases(around, plan, options.now ?? new Date());
+    const results = [];
+    let search = null;
+    return {
+        total: cases.length,
+        get done() {
+            return results.length;
+        },
+        results() {
+            return results;
+        },
+        step() {
+            const next = cases[results.length];
+            if (!next)
+                return true;
+            search ??= createDecisionSearch(next.profile, next.plan, { ...options, paths: options.paths ?? STRESS_PATHS });
+            if (search.step()) {
+                results.push(compareToBase(next.id, base, search.result()));
+                search = null;
+            }
+            return results.length >= cases.length;
+        },
+    };
+}
