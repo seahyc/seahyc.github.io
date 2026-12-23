@@ -145,6 +145,7 @@ export interface ConstraintSet {
     ers: number;
     maOverflow: number;
     topupCashCap: number;
+    topupFundingCap: number;
     totalTopupRoom: number;
     payoutAgeValid: boolean;
 }
@@ -211,6 +212,8 @@ export interface CashflowRow {
     ma: number;
     cpfInvestments: number;
     premiumEquivalent: number;
+    cpfLifePremium: number;
+    oaTransfer?: number;
     payoutAnnual: number;
     cpfPayoutAnnual?: number;
     cumulativePayouts: number;
@@ -269,6 +272,9 @@ export interface PlanRunResult {
     p75Age: number;
     p90Age: number;
     cpfInitialPayout: number;
+    cpfPremiumAtStart: number;
+    cpfCalibration: number;
+    cpfAlreadyReceiving: boolean;
     principalCrossoverAge: number | null;
     rows: CashflowRow[];
     lifestyle: LifestyleEquivalent[];

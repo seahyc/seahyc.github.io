@@ -5,6 +5,11 @@ export function getCpfConstraints(profile, plan, year = profile.cpfCohortYear ||
     const normalizedMa = Math.max(0, profile.ma);
     const totalTopupRoom = Math.max(0, policy.ers - normalizedRa);
     const topupCashCap = Math.max(0, Math.min(profile.bankCash, totalTopupRoom));
+    // A one-off top-up may also be a transfer from the Ordinary Account (OA), unless the
+    // plan says cash only.
+    const topupFundingCap = plan.topupSource === "cash"
+        ? topupCashCap
+        : Math.max(0, Math.min(Math.max(0, profile.bankCash) + Math.max(0, profile.oa), totalTopupRoom));
     const maOverflow = Math.max(0, normalizedMa - policy.bhs);
     return {
         year,
@@ -13,6 +18,7 @@ export function getCpfConstraints(profile, plan, year = profile.cpfCohortYear ||
         remainingErsRoom: totalTopupRoom,
         totalTopupRoom,
         topupCashCap,
+        topupFundingCap,
         maOverflow,
         brs: policy.brs,
         bhs: policy.bhs,
@@ -33,8 +39,8 @@ export function validatePlan(profile, plan, year = profile.cpfCohortYear || getC
         issues.push("CPF and cash balances cannot be negative.");
     if (oneOffRequested > constraints.remainingErsRoom)
         issues.push("One-off top-up exceeds remaining ERS room.");
-    if (oneOffRequested > constraints.topupCashCap && plan.topupSource === "cash")
-        issues.push("One-off cash top-up exceeds available cash or remaining ERS room.");
+    if (oneOffRequested > constraints.topupFundingCap)
+        issues.push(plan.topupSource === "cash" ? "One-off cash top-up exceeds available cash or remaining ERS room." : "One-off top-up exceeds OA savings plus cash, or remaining ERS room.");
     if (recurringRequested > Math.max(constraints.remainingErsRoom, constraints.topupCashCap))
         issues.push("Recurring top-up assumption exceeds current plausible annual room.");
     if (allocationTotal > 100)
@@ -60,7 +66,7 @@ export function normalizePlanToConstraints(profile, plan, year = profile.cpfCoho
     const normalizedPlan = {
         ...plan,
         payoutStartAge: clamp(plan.payoutStartAge, 65, 70),
-        oneOffTopup: clamp(plan.oneOffTopup, 0, plan.topupSource === "cash" ? constraints.topupCashCap : constraints.remainingErsRoom),
+        oneOffTopup: clamp(plan.oneOffTopup, 0, constraints.topupFundingCap),
         recurringTopupAnnual: clamp(plan.recurringTopupAnnual, 0, Math.max(constraints.remainingErsRoom, constraints.topupCashCap)),
         fixedIncomeAllocationPct: clamp(plan.fixedIncomeAllocationPct, 0, 100),
         equityAllocationPct: clamp(plan.equityAllocationPct, 0, 100),
