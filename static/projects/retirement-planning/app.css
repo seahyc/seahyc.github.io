@@ -1943,3 +1943,11 @@
     .rp-verdict-tiles { grid-template-columns: 1fr; }
     .rp-verdict-big { font-size: 1.5rem; }
 }
+
+/* On a phone the summary pills wrap to three or four rows. Pinned to the top they
+   cover a quarter of the screen, so there they scroll away with the page. */
+@media (max-width: 840px) {
+    .rp-mini-bar {
+        position: static;
+    }
+}
