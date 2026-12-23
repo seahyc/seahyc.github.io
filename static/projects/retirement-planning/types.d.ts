@@ -48,6 +48,7 @@ export interface InsuranceProfile {
     exclusions: string;
 }
 export interface ProfileData {
+    figuresAsOf?: string;
     birthDate: string;
     sex: Sex;
     heightCm: number;

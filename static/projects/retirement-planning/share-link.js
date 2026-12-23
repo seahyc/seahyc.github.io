@@ -1,4 +1,4 @@
-import { DEFAULT_PROFILE } from "./constants.js";
+import { SAMPLE_PROFILE } from "./constants.js";
 const PREFIX = "p=";
 const MAX_FRAGMENT = 20000;
 const MAX_LIST = 20;
@@ -121,11 +121,11 @@ function planSettings(plan) {
 }
 // The part of the address after "#" for this person's figures.
 export function encodeShare(name, profile, plan) {
-    const defaults = DEFAULT_PROFILE.plans[0];
+    const defaults = SAMPLE_PROFILE.plans[0];
     const payload = {
         v: 1,
         n: name,
-        p: difference(profile, DEFAULT_PROFILE.profile),
+        p: difference(profile, SAMPLE_PROFILE.profile),
         s: difference(planSettings(plan), planSettings(defaults)),
     };
     return PREFIX + toBase64Url(JSON.stringify(payload));
@@ -140,13 +140,16 @@ export function decodeShare(fragment) {
         const payload = JSON.parse(fromBase64Url(text.slice(PREFIX.length)));
         if (!payload || typeof payload !== "object" || payload.v !== 1)
             return null;
-        const profile = adopt(structuredClone(DEFAULT_PROFILE.profile), payload.p ?? {});
+        const profile = adopt(structuredClone(SAMPLE_PROFILE.profile), payload.p ?? {});
         // The policy year is this device's business, not the link's.
-        profile.cpfCohortYear = DEFAULT_PROFILE.profile.cpfCohortYear;
+        profile.cpfCohortYear = SAMPLE_PROFILE.profile.cpfCohortYear;
+        const asOf = payload.p?.figuresAsOf;
+        if (typeof asOf === "string" && /^\d{4}-\d{2}$/.test(asOf))
+            profile.figuresAsOf = asOf;
         const receiving = payload.p?.receivingCpfLife;
         if (typeof receiving === "boolean")
             profile.receivingCpfLife = receiving;
-        const plan = adopt(structuredClone(planSettings(DEFAULT_PROFILE.plans[0])), payload.s ?? {});
+        const plan = adopt(structuredClone(planSettings(SAMPLE_PROFILE.plans[0])), payload.s ?? {});
         const name = typeof payload.n === "string" ? (cleanText(payload.n) ?? "").slice(0, 60) : "";
         return { name, profile, plan };
     }

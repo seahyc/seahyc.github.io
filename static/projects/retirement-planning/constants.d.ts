@@ -56,6 +56,11 @@ export declare const QUICK_ACTIONS: {
         readonly label: "Set conservative reserve";
     }];
 };
+export declare const SAMPLE_PROFILE: {
+    name: string;
+    profile: ProfileRecord["profile"];
+    plans: Omit<PlanData, "id" | "profileId">[];
+};
 export declare const DEFAULT_PROFILE: {
     name: string;
     profile: ProfileRecord["profile"];

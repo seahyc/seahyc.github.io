@@ -1914,6 +1914,88 @@
 .rp-stress-mark { flex: none; width: 1.1rem; text-align: center; font-weight: 700; color: var(--fut-tint); }
 .rp-stress-list li.moved .rp-stress-mark, .rp-stress-list li.strained .rp-stress-mark { color: var(--rp-warn); }
 .rp-verdict-note { font-size: 0.86rem; color: var(--rp-muted); line-height: 1.5; }
+
+/* ===== The letter: the answer written for the person it is about =====
+   Read on a phone by someone in her sixties: large type, dark ink, one thing at a
+   time, and nothing she has to tap to get the answer. */
+html.rp-big { font-size: 120%; }
+.rp-topbar-tools { display: flex; align-items: center; gap: 0.5rem; flex-wrap: wrap; }
+.rp-bigtext { border: 1px solid var(--rp-border-strong); border-radius: 999px; min-height: 2.9rem; padding: 0 1rem; background: transparent; cursor: pointer; font-size: 1rem; color: var(--rp-ink); }
+.rp-topbar .rp-lang-pill { min-height: 2.8rem; padding: 0 1rem; font-size: 1rem; color: var(--rp-body); }
+.rp-topbar .rp-lang-pill.on { color: var(--rp-ink); }
+.rp-topbar-who { font-size: 1.05rem; color: var(--rp-body); align-items: center; }
+.rp-topbar .rp-bigtext.on { background: var(--rp-ink); color: #fff; border-color: var(--rp-ink); box-shadow: none; }
+.rp-linkish { border: none; background: none; padding: 0.4rem 0; font: inherit; color: #0a7d6c; text-decoration: underline; text-underline-offset: 0.2em; cursor: pointer; min-height: 2.75rem; }
+.rp-letter { gap: 1.4rem; font-size: 1.15rem; line-height: 1.7; color: var(--rp-ink); grid-template-columns: minmax(0, 1fr); overflow-wrap: anywhere; }
+.rp-letter > *, .rp-now > *, .rp-block > * { min-width: 0; }
+.rp-letter p { margin: 0; }
+.rp-now { display: grid; gap: 0.8rem; grid-template-columns: minmax(0, 1fr); }
+.rp-now-kicker { font-size: 1.05rem; font-weight: 700; color: var(--fut-tint); }
+.rp-now-headline { margin: 0; font-size: 1.9rem; line-height: 1.35; font-weight: 700; letter-spacing: -0.01em; color: var(--rp-ink); }
+.rp-now-headline b { color: var(--fut-tint); white-space: nowrap; }
+.rp-now-parts { list-style: none; margin: 0; padding: 0; display: grid; gap: 0.5rem; }
+.rp-now-parts li { display: flex; align-items: baseline; gap: 0.8rem; background: var(--fut-tint-soft); border-radius: 0.9rem; padding: 0.7rem 1rem; }
+.rp-now-amount { flex: none; min-width: 6.2rem; font-size: 1.45rem; font-weight: 700; font-variant-numeric: tabular-nums; }
+.rp-now-caution { background: var(--rp-warn-soft); border-radius: 0.9rem; padding: 0.75rem 1rem; }
+.rp-block { display: grid; grid-template-columns: minmax(0, 1fr); gap: 0.7rem; border-top: 1px solid rgba(0, 0, 0, 0.1); padding-top: 1.2rem; }
+.rp-block-h { font-size: 1.25rem; font-weight: 700; color: var(--rp-ink); line-height: 1.4; }
+.rp-bars { display: grid; gap: 0.55rem; }
+.rp-bar-row { display: grid; grid-template-columns: 3.4rem minmax(0, 1fr) 5.2rem; align-items: center; gap: 0.7rem; }
+.rp-bar-label { font-weight: 600; }
+.rp-bar { display: block; height: 1.5rem; border-radius: 0.5rem; background: rgba(0, 0, 0, 0.06); overflow: hidden; }
+.rp-bar i { display: block; height: 100%; border-radius: 0.5rem; background: var(--rp-border-strong); }
+.rp-bar-row.on .rp-bar i { background: var(--fut-tint); }
+.rp-bar-value { text-align: right; font-size: 1.3rem; font-weight: 700; font-variant-numeric: tabular-nums; }
+.rp-bar-row.on .rp-bar-value { color: var(--fut-tint); }
+.rp-timeline { list-style: none; margin: 0; padding: 0; display: grid; gap: 0.8rem; }
+.rp-timeline li { display: grid; gap: 0.1rem; border-left: 3px solid var(--fut-tint-soft); padding-left: 0.9rem; }
+.rp-timeline b { color: var(--fut-tint); }
+.rp-dots { display: grid; grid-template-columns: repeat(20, minmax(0, 1fr)); gap: 0.28rem; max-width: 30rem; }
+.rp-dots i { aspect-ratio: 1; border-radius: 50%; background: #2f9e57; }
+.rp-dots i.tight { background: #d9a441; }
+.rp-dots-legend { display: flex; gap: 1.2rem; flex-wrap: wrap; font-size: 1.02rem; color: var(--rp-body); }
+.rp-dots-legend i { display: inline-block; width: 0.8rem; height: 0.8rem; border-radius: 50%; background: #2f9e57; margin-right: 0.4rem; }
+.rp-dots-legend i.tight { background: #d9a441; }
+.rp-tip { background: var(--fut-tint-soft); border-radius: 0.9rem; padding: 0.75rem 1rem; }
+.rp-letter .rp-verdict-stress { border: none; border-top: 1px solid rgba(0, 0, 0, 0.1); border-radius: 0; padding: 1.2rem 0 0; gap: 0.7rem; }
+.rp-stress-detail { border-top: none; padding-top: 0; }
+.rp-letter .rp-verdict-more > summary { font-size: 1.15rem; min-height: 2.75rem; display: flex; align-items: center; justify-content: space-between; gap: 0.8rem; list-style: none; }
+.rp-letter .rp-verdict-more > summary::-webkit-details-marker { display: none; }
+/* A plus that turns into a minus: says "there is more here" without a word. */
+.rp-letter .rp-verdict-more > summary::after { content: "+"; flex: none; width: 2rem; height: 2rem; border-radius: 50%; display: grid; place-items: center; font-size: 1.4rem; font-weight: 400; line-height: 1; color: #0a7d6c; background: var(--fut-tint-soft); }
+.rp-letter .rp-verdict-more[open] > summary::after { content: "−"; }
+.rp-letter summary .rp-chevron { display: none; }
+.rp-letter .rp-verdict-more[open] > summary { margin-bottom: 0.3rem; }
+.rp-letter .rp-verdict-list, .rp-letter .rp-verdict-reason { font-size: 1.1rem; line-height: 1.7; }
+.rp-letter .rp-verdict-note { font-size: 0.98rem; color: var(--rp-body); }
+.rp-glossary, .rp-figures { margin: 0.6rem 0 0; display: grid; gap: 0.2rem; font-size: 1.1rem; line-height: 1.6; }
+.rp-glossary dt { font-weight: 700; margin-top: 0.6rem; }
+.rp-glossary dd { margin: 0; color: var(--rp-body); }
+.rp-figures { grid-template-columns: minmax(0, 1fr) auto; column-gap: 1rem; row-gap: 0.5rem; }
+.rp-figures dt { color: var(--rp-body); }
+.rp-figures dd { margin: 0; text-align: right; font-weight: 700; font-variant-numeric: tabular-nums; }
+.rp-progress { height: 0.7rem; border-radius: 999px; background: rgba(0, 0, 0, 0.08); overflow: hidden; }
+.rp-progress i { display: block; height: 100%; background: var(--fut-tint); border-radius: 999px; transition: width 0.2s linear; }
+/* A letter is read in a column, not across a wide screen. The two folds line up with
+   it while shut and take the full width once opened, for their charts and tables. */
+.rp-app > .rp-topbar, .rp-app > .rp-letter, .rp-app > .rp-verdict, .rp-app > .rp-big-fold { box-sizing: border-box; width: 100%; max-width: 52rem; margin-left: auto; margin-right: auto; }
+.rp-app > .rp-big-fold[open] { max-width: none; }
+.rp-big-fold > summary { min-height: 3.2rem; display: grid; grid-template-columns: minmax(0, 1fr) auto; column-gap: 1rem; row-gap: 0.1rem; font-size: 1.15rem; }
+.rp-big-fold > summary > .rp-manage-summary { grid-column: 1; grid-row: 2; font-size: 1rem; color: var(--rp-body); }
+.rp-big-fold > summary > .rp-chevron { grid-column: 2; grid-row: 1 / span 2; }
+.rp-play-note { margin: 0 0 0.8rem; font-size: 1.02rem; line-height: 1.6; color: var(--rp-body); }
+#rp-apply-slot:empty { display: none; }
+#rp-apply-slot { margin-bottom: 0.9rem; }
+@media (max-width: 720px) {
+    .rp-letter { font-size: 1.12rem; }
+    .rp-now-headline { font-size: 1.6rem; }
+    .rp-now-parts li { flex-direction: column; gap: 0; }
+    .rp-figures { grid-template-columns: 1fr; row-gap: 0; }
+    .rp-figures dd { text-align: left; margin-bottom: 0.5rem; }
+}
+@media (prefers-reduced-motion: reduce) {
+    .rp-progress i { transition: none; }
+}
 .rp-verdict-more .rp-verdict-note { margin-top: 0.5rem; }
 @media (max-width: 720px) {
     .rp-verdict { padding: 1.1rem 1rem; }
