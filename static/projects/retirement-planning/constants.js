@@ -40,7 +40,9 @@ export const QUICK_ACTIONS = {
     ],
 };
 const defaultCpfPlan = "escalating";
-export const DEFAULT_PROFILE = {
+// A made-up retiree. Private links are written as differences from this profile, so it
+// must not change: a link made last year has to read the same next year.
+export const SAMPLE_PROFILE = {
     name: "Sample retiree",
     profile: {
         birthDate: "1962-09-24",
@@ -113,6 +115,72 @@ export const DEFAULT_PROFILE = {
                 sleepTreatment: false,
             },
             notes: "Anonymized sample baseline.",
+        },
+    ],
+};
+// The person this page was built for: the figures the planner opens with.
+// `figuresAsOf` says when they were last read off her statements.
+export const DEFAULT_PROFILE = {
+    name: "Mom",
+    profile: {
+        ...structuredClone(SAMPLE_PROFILE.profile),
+        figuresAsOf: "2026-03",
+        birthDate: "1964-01-15",
+        sex: "female",
+        heightCm: 155,
+        weightKg: 58,
+        smoking: "never",
+        alcohol: "none",
+        exerciseLevel: "moderate",
+        selfRatedHealth: "fair",
+        chronicConditions: ["hypertension"],
+        priorSeriousConditions: [],
+        medications: "",
+        frailty: "prefrail",
+        cognition: "normal",
+        mobility: "independent",
+        familyLongevity: "mixed",
+        bankCash: 200000,
+        oa: 114029,
+        sa: 0,
+        ra: 227688,
+        ma: 77115,
+        cpfInvestments: 27225,
+        cpfInvestmentReturnPct: 6,
+        marketAssets: 70000,
+        marketIncomeAnnual: 2000,
+        basicSpendMonthly: 2000,
+        discretionarySpendAnnual: 9000,
+        observedCpfPayout: 960,
+        observedCpfPlan: "escalating",
+        propertyPledge: false,
+        insurance: {
+            carePreference: "public",
+            medishield: true,
+            shieldProvider: "AIA",
+            shieldPlan: "HealthShield Gold Max A",
+            rider: "default",
+            accidentPolicy: false,
+            longTermCareCover: "careshield",
+            exclusions: "",
+        },
+        familyContributors: [
+            { name: "Child 1", marginalTaxRate: 0.11, amount: 8000, cadence: "annual", activeYears: 20 },
+        ],
+    },
+    plans: [
+        {
+            ...structuredClone(SAMPLE_PROFILE.plans[0]),
+            name: "Baseline plan",
+            cpfPlan: "escalating",
+            payoutStartAge: 65,
+            recurringTopupAnnual: 0,
+            oneOffTopup: 0,
+            topupSource: "oa-first",
+            monthlySupport: 500,
+            fixedIncomeAllocationPct: 20,
+            equityAllocationPct: 35,
+            notes: "",
         },
     ],
 };

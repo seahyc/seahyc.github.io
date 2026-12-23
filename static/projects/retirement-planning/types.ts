@@ -55,6 +55,8 @@ export interface InsuranceProfile {
 }
 
 export interface ProfileData {
+  // Year and month ("2026-03") the balances were last read off the statements.
+  figuresAsOf?: string;
   birthDate: string;
   sex: Sex;
   heightCm: number;

@@ -24,7 +24,8 @@ const mMean = mults.reduce((s, x) => s + x, 0) / mults.length;
 assert.ok(mults.every((x) => x > 0), "lognormal multipliers must be positive");
 assert.ok(Math.abs(mMean - 1) < 0.08, `lognormalMultiplier mean should be ~1, got ${mMean}`);
 
-import { DEFAULT_PROFILE } from "../../static/projects/retirement-planning/constants.js";
+// The checks are written against the made-up retiree, whose figures never change.
+import { SAMPLE_PROFILE as DEFAULT_PROFILE } from "../../static/projects/retirement-planning/constants.js";
 import { runPlan } from "../../static/projects/retirement-planning/models/cashflow.js";
 import { deriveHazards, sampleDeathAge, simulateFutures, defaultSeed } from "../../static/projects/retirement-planning/models/futures.js";
 
