@@ -8,7 +8,8 @@ import { getInsuranceCatalogSelection, getRiderOptions, resolveInsurancePlan } f
 import { CASH_YIELD, SPENDING_INFLATION, runPlan } from "./models/cashflow.js";
 import { getCurrentPolicyYear } from "./policy/cpf-years.js";
 import { computeCpfLifeInitial } from "./models/cpf-ledger.js";
-import { createDecisionSearch, decisionCacheKey } from "./models/cpf-decision.js";
+import { createDecisionSearch, createStressCheck, decisionCacheKey, STRESS_SAVINGS_SHARE, STRESS_SPEND_SHARE } from "./models/cpf-decision.js";
+import { decodeShare, encodeShare } from "./share-link.js";
 import { buildLifestyleEquivalents } from "./models/lifestyle-equivalents.js";
 import { buildBaselineSurvival } from "./models/mortality-baseline.js";
 import { buildSensitivityDiagnostics, computeRecommendations } from "./models/optimizer.js";
@@ -164,10 +165,38 @@ function requireState() {
 }
 async function boot() {
     state = await loadState();
+    const adopted = adoptSharedLink(state);
     sanitizeLoadedState(state);
+    if (adopted)
+        await saveState(state);
     aiCaps = await detectAiCapabilities();
     apiConfig = loadApiConfig();
     render();
+    if (adopted)
+        showToast("success", t("已载入链接里的资料", "Loaded the figures from the link."));
+}
+// A private link (see share-link.ts) puts one person's figures after the "#". They
+// are loaded into this browser and the "#" part is dropped from the address at once,
+// so the figures do not linger in the address bar, the history or a screenshot.
+function adoptSharedLink(target) {
+    if (!window.location.hash.startsWith("#p="))
+        return false;
+    const shared = decodeShare(window.location.hash);
+    window.history.replaceState(null, "", window.location.pathname + window.location.search);
+    if (!shared)
+        return false;
+    // Opening the same link twice updates that person instead of adding a second copy.
+    const record = target.profiles.find((item) => item.name === shared.name) ?? createProfile(target);
+    record.name = shared.name;
+    record.profile = shared.profile;
+    const plan = target.plans.find((item) => item.profileId === record.id);
+    if (!plan)
+        return false;
+    Object.assign(plan, shared.plan);
+    target.activeProfileId = record.id;
+    target.activePlanId = plan.id;
+    markOnboarded();
+    return true;
 }
 function render() {
     if (!state) {
@@ -223,29 +252,19 @@ function render() {
     }
     appRoot.innerHTML = `
     <div class="rp-app">
-      ${renderBanner(syncedProfileRecord, syncedActivePlan)}
-      ${renderStickyMiniBar(syncedProfileRecord, syncedActivePlan, activeBundle)}
+      ${renderTopBar(syncedProfileRecord)}
+      ${renderVerdict(profile, activeBundle.plan, activeBundle.result.cpfAlreadyReceiving)}
 
       <section class="rp-card rp-topline-stack" id="rp-outputs">
         <div class="rp-page-section-header rp-page-section-inline">
           <div>
-            <div class="rp-page-section-kicker">${t("你的退休图", "Your picture")}</div>
-            <div class="rp-page-section-note">${t("先看全局，再调整下面的决定。", "Big picture first, decisions below.")}</div>
+            <div class="rp-page-section-kicker">${t("自己试试看", "Try it yourself")}</div>
+            <div class="rp-page-section-note">${t("改一改下面的选择，看 100 个未来怎么变。", "Change the choices below and watch the 100 futures move.")}</div>
           </div>
-          ${renderLangToggle()}
         </div>
         <div class="rp-card-body">
           ${renderFuturesTopline(activeBundle, profile)}
-          ${renderVerdict(profile, activeBundle.plan, activeBundle.result.cpfAlreadyReceiving)}
           ${renderDecisionRail(activeBundle, profile)}
-          <div class="rp-output-highlights">
-            ${renderIncomeGapAlert(activeBundle)}
-          </div>
-          ${renderInsuranceReviewAlert(syncedProfileRecord, activeBundle)}
-          <div class="rp-summary-grid">
-            ${renderSummary(activeBundle)}
-          </div>
-          ${renderAiQuickActions(syncedProfileRecord, syncedActivePlan, activeBundle)}
         </div>
       </section>
 
@@ -255,6 +274,10 @@ function render() {
           <span class="rp-manage-summary">${escapeHtml(getPersonLabel(syncedProfileRecord.name))} · ${escapeHtml(syncedActivePlan.name)} · ${t("修改输入", "edit inputs")}</span>
         </summary>
       <section class="rp-manage-inline">
+        <div class="rp-share-row">
+          <button type="button" class="rp-btn soft" data-action="copy-share-link">${t("复制私人链接", "Copy private link")}</button>
+          <span class="rp-share-note">${t("链接里带着这里填的数字，在另一台手机或电脑打开就会载入。只发给家人。", "The link carries the figures entered here and loads them on another phone or computer. Send it to family only.")}</span>
+        </div>
         ${renderStartHereGuide()}
         <details class="rp-inspector-details">
           <summary>
@@ -324,6 +347,11 @@ function render() {
           <span class="rp-manage-summary">${t("图表、建议、医疗与缓冲分析", "Charts, recommendations, medical & buffer analysis")}</span>
         </summary>
       ${renderPlainEnglishSummary(syncedProfileRecord, syncedActivePlan, activeBundle)}
+      ${renderInsuranceReviewAlert(syncedProfileRecord, activeBundle)}
+      <div class="rp-summary-grid">
+        ${renderSummary(activeBundle)}
+      </div>
+      ${renderAiQuickActions(syncedProfileRecord, syncedActivePlan, activeBundle)}
       <section class="rp-chart-grid">
         ${renderChartCards(activeBundle)}
       </section>
@@ -423,30 +451,14 @@ function render() {
         paintFuturesFan(activeBundle);
     }, 200);
 }
-function renderBanner(profileRecord, plan) {
-    const now = new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
-    const personLabel = getPersonLabel(profileRecord.name);
+function renderTopBar(profileRecord) {
     return `
-    <section class="rp-status-strip" aria-label="Planner status">
-      <div class="rp-status-line">
-        <strong>${escapeHtml(personLabel)} / ${escapeHtml(plan.name)}</strong>
-        <span>Local only: saved in this browser. Export JSON if you want a backup.</span>
-        <span>Autosaved ${now}</span>
+    <section class="rp-topbar" aria-label="${t("资料", "Profile")}">
+      <div class="rp-topbar-who">
+        <strong>${escapeHtml(getPersonLabel(profileRecord.name))}</strong>
+        <span>${t("数字只存在这个浏览器里", "The figures stay in this browser")}</span>
       </div>
-    </section>
-  `;
-}
-function renderStickyMiniBar(profileRecord, plan, bundle) {
-    const first = bundle.result.rows[0];
-    const monthlyGap = Math.round(((first?.grossIncomeAnnual || 0) - (first?.basicSpendAnnual || 0)) / 12);
-    const topAction = bundle.recommendations[0]?.title || "Review recommendations";
-    const personLabel = getPersonLabel(profileRecord.name);
-    return `
-    <section class="rp-mini-bar rp-sticky-bar" aria-label="Current plan summary">
-      <div class="rp-mini-pill subdued">${escapeHtml(personLabel)} · ${escapeHtml(plan.name)}</div>
-      <div class="rp-mini-pill ${monthlyGap < 0 ? "warning" : "success"}">Income gap: ${currency.format(monthlyGap)}/m</div>
-      <div class="rp-mini-pill subdued">Top action: ${escapeHtml(topAction)}</div>
-      <a class="rp-btn soft" href="#rp-outputs">Jump to results</a>
+      ${renderLangToggle()}
     </section>
   `;
 }
@@ -1156,24 +1168,42 @@ function ensureDecisionRun(profile, plan) {
         return decisionRun;
     if (decisionRun?.timer != null)
         window.clearTimeout(decisionRun.timer);
-    const run = { key, search: createDecisionSearch(profile, plan), timer: null };
+    const run = { key, search: createDecisionSearch(profile, plan), stress: null, timer: null };
     decisionRun = run;
+    // Copies, because the stress check starts seconds later and the interface edits
+    // its profile and plan in place.
+    const profileAtStart = structuredClone(profile);
+    const planAtStart = structuredClone(plan);
     const tick = () => {
         run.timer = null;
         if (decisionRun !== run)
             return;
         const started = performance.now();
-        let finished = false;
-        while (!finished && performance.now() - started < DECISION_SLICE_MS)
-            finished = run.search.step();
-        if (finished) {
-            refreshVerdict();
+        if (!run.stress) {
+            let finished = false;
+            while (!finished && performance.now() - started < DECISION_SLICE_MS)
+                finished = run.search.step();
+            if (finished) {
+                run.stress = createStressCheck(profileAtStart, planAtStart, run.search.result());
+                refreshVerdict();
+            }
+            else {
+                const progress = app.querySelector("#rp-verdict-progress");
+                if (progress)
+                    progress.textContent = `${run.search.done} / ${run.search.total}`;
+            }
+            run.timer = window.setTimeout(tick, 0);
             return;
         }
-        const progress = app.querySelector("#rp-verdict-progress");
-        if (progress)
-            progress.textContent = `${run.search.done} / ${run.search.total}`;
-        run.timer = window.setTimeout(tick, 0);
+        // One strategy at a time; repaint the stress block each time a case finishes.
+        const before = run.stress.done;
+        let finished = run.stress.done >= run.stress.total;
+        while (!finished && run.stress.done === before && performance.now() - started < DECISION_SLICE_MS)
+            finished = run.stress.step();
+        if (run.stress.done !== before)
+            refreshStress();
+        if (!finished)
+            run.timer = window.setTimeout(tick, 0);
     };
     run.timer = window.setTimeout(tick, 60);
     return run;
@@ -1190,6 +1220,85 @@ function refreshVerdict() {
     const plan = getActivePlan(state);
     host.outerHTML = renderVerdict(profile, plan, host.dataset.receiving === "1");
     bindVerdict();
+}
+function refreshStress() {
+    const host = app.querySelector("#rp-verdict-stress");
+    const analysis = decisionRun?.search.result();
+    if (!host || !decisionRun?.stress || !analysis)
+        return;
+    host.innerHTML = renderStress(analysis, decisionRun.stress);
+}
+// "Does the answer change if the figures are off?" One line per case.
+function renderStress(analysis, stress) {
+    if (stress.total === 0)
+        return "";
+    const base = analysis.recommended.option;
+    const results = stress.results();
+    const spend = analysis.spendNowMonthly;
+    const label = (id) => {
+        if (id === "spend-up")
+            return t(`每月多花 ${Math.round(STRESS_SPEND_SHARE * 100)}%（${moneyRound(spend * (1 + STRESS_SPEND_SHARE), 50)}）`, `Spending ${Math.round(STRESS_SPEND_SHARE * 100)}% more (${moneyRound(spend * (1 + STRESS_SPEND_SHARE), 50)} a month)`);
+        if (id === "spend-down")
+            return t(`每月少花 ${Math.round(STRESS_SPEND_SHARE * 100)}%（${moneyRound(spend * (1 - STRESS_SPEND_SHARE), 50)}）`, `Spending ${Math.round(STRESS_SPEND_SHARE * 100)}% less (${moneyRound(spend * (1 - STRESS_SPEND_SHARE), 50)} a month)`);
+        if (id === "savings-down")
+            return t(`银行存款和投资少 ${Math.round(STRESS_SAVINGS_SHARE * 100)}%`, `Bank savings and investments ${Math.round(STRESS_SAVINGS_SHARE * 100)}% lower`);
+        if (id === "family-stops")
+            return t("家人不再填补、不再给家用", "Family top-ups and support stop");
+        return t("实际年龄比填的大一岁", "A year older than entered");
+    };
+    // Each case shows its own answer in full, so nothing has to be worked out from a
+    // list of differences. A tick means the step for today still points the same way.
+    const rows = results.map((item) => {
+        const identical = item.option !== null && item.sameMove && item.samePlan && item.option.payoutStartAge === base.payoutStartAge;
+        const text = !item.option
+            ? t("不管怎么选，钱都不够用：要先解决的是开销", "the money runs short whatever is chosen: spending is what needs fixing first")
+            : identical
+                ? t("答案不变", "same answer")
+                : strategyLabel(item.option);
+        return `<li class="${item.moveHolds ? "same" : "moved"}"><span class="rp-stress-mark" aria-hidden="true">${item.moveHolds ? "✓" : "△"}</span><span><b>${label(item.id)}${t("：", ": ")}</b>${text}</span></li>`;
+    }).join("");
+    let summary;
+    if (results.length < stress.total) {
+        summary = `<div class="rp-stress-summary">${t(`正在检查 ${stress.total} 种情况… ${results.length} / ${stress.total}`, `Checking ${stress.total} cases… ${results.length} / ${stress.total}`)}</div>`;
+    }
+    else {
+        // Three parts of the answer, each marked by how many cases leave it standing.
+        const n = results.length;
+        const ranked = results.filter((item) => item.option !== null);
+        const grade = (count) => count === n
+            ? { cls: "firm", word: t("稳", "Firm") }
+            : count >= n - 1 && n >= 3
+                ? { cls: "mostly", word: t("大致稳", "Mostly firm") }
+                : { cls: "open", word: t("未定", "Open") };
+        const holds = results.filter((item) => item.moveHolds).length;
+        const planHolds = ranked.filter((item) => item.samePlan).length;
+        const ageHolds = ranked.filter((item) => item.sameAge).length;
+        const count = (k) => (k === n ? t(`${n} 种情况都成立`, `holds in all ${n} cases`) : t(`${n} 种情况里 ${k} 种成立`, `holds in ${k} of ${n} cases`));
+        let moveText;
+        if (base.oneOffTopup >= 1000) {
+            const amounts = ranked.filter((item) => item.moveHolds).map((item) => item.option.oneOffTopup).concat(base.oneOffTopup);
+            const low = Math.min(...amounts);
+            const high = Math.max(...amounts);
+            const range = high - low < 0.1 * base.oneOffTopup
+                ? t(`数目也差不多（约 ${money(base.oneOffTopup)}）`, `and the amount barely moves (about ${money(base.oneOffTopup)})`)
+                : t(`数目在 ${money(low)} 到 ${money(high)} 之间`, `with the amount between ${money(low)} and ${money(high)}`);
+            moveText = t(`<b>现在放钱进退休户头：</b>${count(holds)}，${range}。`, `<b>Moving money into the Retirement Account now:</b> ${count(holds)}, ${range}.`);
+        }
+        else {
+            moveText = t(`<b>现在不必放钱：</b>${count(holds)}。`, `<b>Moving nothing in for now:</b> ${count(holds)}.`);
+        }
+        const planText = t(`<b>选${planNameLong(base.cpfPlan)}：</b>${count(planHolds)}。`, `<b>The ${planNameLong(base.cpfPlan)}:</b> ${count(planHolds)}.`);
+        const ages = ranked.map((item) => item.option.payoutStartAge).concat(base.payoutStartAge);
+        const ageText = ageHolds === n
+            ? t(`<b>${base.payoutStartAge} 岁开始领：</b>${count(ageHolds)}。`, `<b>Payouts from ${base.payoutStartAge}:</b> ${count(ageHolds)}.`)
+            : t(`<b>几岁开始领：</b>不同情况下从 ${Math.min(...ages)} 到 ${Math.max(...ages)} 岁都有。这一项现在不用定，开始领之前半年才选，到时候再回来看一次。`, `<b>The start age:</b> anywhere from ${Math.min(...ages)} to ${Math.max(...ages)} across the cases. It does not have to be settled now: it is chosen about six months before payouts start, so look again then.`);
+        const part = (g, text) => `<li><span class="rp-stress-grade ${g.cls}">${g.word}</span><span>${text}</span></li>`;
+        summary = `<ul class="rp-stress-parts">${part(grade(holds), moveText)}${part(grade(planHolds), planText)}${part(grade(ageHolds), ageText)}</ul>`;
+    }
+    return `
+    <div class="rp-stress-h">${t("如果数字不太准，答案会变吗？", "Does the answer change if the figures are off?")}</div>
+    ${summary}
+    ${rows ? `<ul class="rp-stress-list">${rows}</ul>` : ""}`;
 }
 function planNameLong(kind) {
     return kind === "standard" ? t("标准计划", "Standard plan") : kind === "escalating" ? t("递增计划", "Escalating plan") : t("基本计划", "Basic plan");
@@ -1416,29 +1525,30 @@ function renderVerdict(profile, plan, alreadyReceiving = false) {
         : "";
     return `
     <section class="rp-verdict" id="rp-verdict">
-      <div class="rp-verdict-head">
-        <div class="rp-verdict-kicker">${t("结论", "The verdict")}</div>
-        ${applied
-        ? `<span class="rp-verdict-applied">${t("上面的图已经是这个做法", "The picture above already uses this")}</span>`
-        : `<button type="button" class="rp-btn accent" id="rp-verdict-apply">${t("套用到上面的图", "Apply to the picture above")}</button>`}
-      </div>
+      <div class="rp-verdict-kicker">${t("结论", "The verdict")}</div>
       <div class="rp-verdict-headline">${headline}</div>
       ${loweredNote}
+      <ol class="rp-verdict-list rp-verdict-steps">${steps.map((item) => `<li>${item}</li>`).join("")}</ol>
       <div class="rp-verdict-tiles">${tiles}</div>
-      <div class="rp-verdict-reasons">${reasons.join("")}</div>
+      <div class="rp-verdict-stress" id="rp-verdict-stress">${run.stress ? renderStress(analysis, run.stress) : ""}</div>
       <details class="rp-verdict-more">
-        <summary>${t("什么情况会改变这个结论", "What would change this")}</summary>
-        <ul class="rp-verdict-list">${changes.map((item) => `<li>${item}</li>`).join("")}</ul>
+        <summary>${t("为什么是这个答案", "Why this answer")}</summary>
+        <div class="rp-verdict-reasons">${reasons.join("")}</div>
       </details>
-      <details class="rp-verdict-more" open>
-        <summary>${t("接下来怎么做", "What to do next")}</summary>
-        <ol class="rp-verdict-list">${steps.map((item) => `<li>${item}</li>`).join("")}</ol>
+      <details class="rp-verdict-more">
+        <summary>${t("其他选择：身体好坏、基本计划、什么都不选", "Other choices: health, the Basic plan, choosing nothing")}</summary>
+        <ul class="rp-verdict-list">${changes.map((item) => `<li>${item}</li>`).join("")}</ul>
       </details>
       <details class="rp-verdict-more">
         <summary>${t(`比一比（共比较了 ${analysis.ranked.length} 种做法）`, `Side by side (${analysis.ranked.length} strategies compared)`)}</summary>
         <div class="rp-verdict-tablewrap">${table}</div>
         <div class="rp-verdict-note">${t("「一样稳」是指够用的未来相差不超过 3 个，模拟分不出高下。在一样稳的做法里，选 90 岁时每月入息最高的。", "“As safe” means within 3 futures of the best, which the simulation cannot tell apart. Among those, the one with the highest payout at 90 is chosen.")}</div>
       </details>
+      <div class="rp-verdict-foot">
+        ${applied
+        ? `<span class="rp-verdict-applied">${t("下面的图已经是这个做法", "The picture below already uses this")}</span>`
+        : `<button type="button" class="rp-btn soft" id="rp-verdict-apply">${t("套用到下面的图", "Apply to the picture below")}</button>`}
+      </div>
       <div class="rp-verdict-note">${ongoingNote} ${basis} ${t(`假设物价每年涨 ${Math.round(SPENDING_INFLATION * 100)}%，银行存款年息 ${Math.round(CASH_YIELD * 100)}%。这是估算，不是公积金局的报价。`, `Assumes prices rise ${Math.round(SPENDING_INFLATION * 100)}% a year and bank savings earn ${Math.round(CASH_YIELD * 100)}%. An estimate, not a quotation from the CPF Board.`)}</div>
     </section>`;
 }
@@ -1625,23 +1735,6 @@ function renderInsuranceReviewAlert(profileRecord, bundle) {
       <strong>${t("保险检视刻不容缓", "Insurance review is urgent")}</strong>
       <div>${t(`${age} 岁、有「${escapeHtml(conditions)}」、且只选了公积金公共基础住院保障，未来一次住院仍可能留下不小的现金账单。目前模型估计在重大冲击前每年自付约 ${currency.format(first.medicalCash)}。`, `At age ${age}, with ${escapeHtml(conditions)} and only public-baseline hospital coverage selected, a future hospitalisation could still leave meaningful cash bills. The current model estimates about ${currency.format(first.medicalCash)}/year out of pocket before any major shock.`)}</div>
       <div><strong>${t("下一步该做什么：", "What to do Monday morning:")}</strong> ${t("向保险顾问或保险公司询问：现在还能买哪些综合健保计划（Integrated Shield）、有哪些除外条款、以及在下个生日前的年保费是多少。", "Ask an insurance adviser or provider what Integrated Shield coverage is still available, what exclusions apply, and what the annual premium would be before your next birthday.")}</div>
-    </div>
-  `;
-}
-function renderIncomeGapAlert(bundle) {
-    const first = bundle.result.rows[0];
-    if (!first)
-        return "";
-    const monthlyIncome = Math.round(first.grossIncomeAnnual / 12);
-    const monthlyBasicSpend = Math.round(first.basicSpendAnnual / 12);
-    const monthlyGap = monthlyIncome - monthlyBasicSpend;
-    if (first.netAnnual >= 0 && monthlyGap >= 0)
-        return "";
-    const m = t("月", "m");
-    return `
-    <div class="rp-alert rp-alert-warning rp-income-gap-card">
-      <strong>${t("收入缺口", "Income gap detected")}</strong>
-      <div>${t(`每月收入（${currency.format(monthlyIncome)}/${m}）不足以支付基本开销（${currency.format(monthlyBasicSpend)}/${m}）。缺口：${currency.format(Math.abs(monthlyGap))}/${m}。`, `Your monthly income (${currency.format(monthlyIncome)}/${m}) does not cover basic needs (${currency.format(monthlyBasicSpend)}/${m}). Shortfall: ${currency.format(Math.abs(monthlyGap))}/${m}.`)}</div>
     </div>
   `;
 }
@@ -2077,6 +2170,13 @@ function bindActions(planResults, activeBundle, comparisonBundle) {
     app.querySelector("[data-action='export-json']")?.addEventListener("click", () => {
         exportJson();
         showToast("success", "Plan data exported to JSON.");
+    });
+    app.querySelector("[data-action='copy-share-link']")?.addEventListener("click", async () => {
+        if (!state)
+            return;
+        const record = getActiveProfile(state);
+        const link = `${window.location.origin}${window.location.pathname}#${encodeShare(record.name, record.profile, getActivePlan(state))}`;
+        await copyTextWithFeedback(link, t("已复制。链接里有这些数字，只发给家人。", "Copied. The link holds these figures: send it to family only."));
     });
     app.querySelectorAll("[data-appendix]").forEach((button) => button.addEventListener("click", async () => {
         if (!state)

@@ -206,75 +206,41 @@
     padding-top: 0.9rem;
 }
 
-.rp-status-strip {
+.rp-topbar {
     display: flex;
     align-items: center;
-    gap: 0.6rem;
+    justify-content: space-between;
+    gap: 0.75rem;
     flex-wrap: wrap;
 }
 
-.rp-mini-bar {
-    position: sticky;
-    top: 0.6rem;
-    z-index: 20;
+.rp-topbar-who {
     display: flex;
-    flex-wrap: wrap;
+    align-items: baseline;
     gap: 0.6rem;
-    align-items: center;
-}
-
-.rp-mini-pill {
-    display: inline-flex;
-    align-items: center;
-    gap: 0.45rem;
-    padding: 0.5rem 0.8rem;
-    border-radius: 999px;
-    border: 1px solid var(--rp-border);
-    background: rgba(255, 250, 242, 0.94);
-    color: var(--rp-body);
-    box-shadow: 0 10px 28px rgba(36, 29, 18, 0.08);
+    flex-wrap: wrap;
     font-size: var(--rp-text-sm);
-}
-
-.rp-mini-pill.subdued {
-    background: rgba(255, 250, 242, 0.82);
     color: var(--rp-muted);
-    box-shadow: none;
 }
 
-.rp-mini-pill.warning {
-    border-color: rgba(140, 102, 26, 0.22);
-    background: var(--rp-warn-soft);
-    color: var(--rp-warn);
-}
-
-.rp-mini-pill.success {
-    border-color: rgba(36, 92, 49, 0.22);
-    background: var(--rp-success-soft);
-    color: var(--rp-success);
-}
-
-.rp-status-line {
-    display: flex;
-    gap: 0.8rem;
-    flex-wrap: wrap;
-    align-items: center;
-    border: 1px solid var(--rp-border);
-    background: rgba(255, 250, 242, 0.78);
-    border-radius: 999px;
-    padding: 0.45rem 0.8rem;
-    font-size: var(--rp-text-sm);
-    color: var(--rp-body);
-}
-
-.rp-status-line strong {
+.rp-topbar-who strong {
+    font-size: 1.05rem;
     color: var(--rp-ink);
 }
 
-.rp-status-line span::before {
-    content: "·";
-    margin-right: 0.8rem;
+.rp-share-row {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+    flex-wrap: wrap;
+    margin-bottom: 0.9rem;
+}
+
+.rp-share-note {
+    flex: 1 1 16rem;
+    font-size: var(--rp-text-sm);
     color: var(--rp-muted);
+    line-height: 1.5;
 }
 
 .rp-flex {
@@ -1523,7 +1489,6 @@
 
 @media (max-width: 840px) {
     .rp-page-header,
-    .rp-status-strip,
     .rp-form-grid.two,
     .rp-inspector-grid,
     .rp-action-metrics,
@@ -1574,7 +1539,6 @@
         padding-right: 1.2rem;
     }
 
-    .rp-status-line,
     .rp-summary-card,
     .rp-action,
     .rp-profile-row,
@@ -1588,10 +1552,6 @@
         justify-content: center;
     }
 
-    .rp-status-line {
-        width: 100%;
-        border-radius: 0.85rem;
-    }
 
     .rp-manage-bar {
         align-items: stretch;
@@ -1909,7 +1869,6 @@
     border: 1px solid rgba(10, 125, 108, 0.28);
     box-shadow: 0 10px 30px rgba(36, 29, 18, 0.07);
 }
-.rp-verdict-head { display: flex; align-items: center; justify-content: space-between; gap: 0.75rem; flex-wrap: wrap; }
 .rp-verdict-kicker { font-size: 0.95rem; font-weight: 700; letter-spacing: 0.04em; color: var(--fut-tint); }
 .rp-verdict-applied { font-size: 0.92rem; color: var(--fut-tint); background: var(--fut-tint-soft); border-radius: 999px; padding: 0.3rem 0.8rem; }
 .rp-verdict-headline { font-size: 1.6rem; font-weight: 600; line-height: 1.4; letter-spacing: -0.01em; color: var(--rp-ink); }
@@ -1935,6 +1894,25 @@
 .rp-verdict-table td { padding: 0.5rem 0.6rem; border-bottom: 1px solid rgba(0, 0, 0, 0.06); color: var(--rp-body); font-variant-numeric: tabular-nums; }
 .rp-verdict-table td:first-child { min-width: 15rem; }
 .rp-verdict-tag { display: inline-block; font-size: 0.78rem; font-weight: 600; color: var(--fut-tint); background: var(--fut-tint-soft); border-radius: 999px; padding: 0.1rem 0.55rem; margin-right: 0.3rem; white-space: nowrap; }
+.rp-verdict-steps { margin-top: 0; font-size: 1.08rem; }
+.rp-verdict-stress:empty { display: none; }
+.rp-verdict-stress { border: 1px solid rgba(0, 0, 0, 0.08); border-radius: 0.9rem; padding: 0.85rem 1rem; display: grid; gap: 0.45rem; }
+.rp-stress-h { font-size: 0.95rem; font-weight: 700; color: var(--rp-ink); }
+.rp-stress-summary { font-size: 1.05rem; line-height: 1.6; color: var(--rp-ink); }
+.rp-stress-parts { list-style: none; margin: 0; padding: 0; display: grid; gap: 0.5rem; font-size: 1.05rem; line-height: 1.55; color: var(--rp-body); }
+.rp-stress-parts li { display: flex; gap: 0.6rem; align-items: baseline; }
+.rp-stress-parts b { color: var(--rp-ink); }
+.rp-stress-grade { flex: none; min-width: 3.4rem; text-align: center; font-size: 0.82rem; font-weight: 700; border-radius: 999px; padding: 0.12rem 0.55rem; white-space: nowrap; }
+.rp-stress-grade.firm { color: var(--rp-success); background: var(--rp-success-soft); }
+.rp-stress-grade.mostly { color: var(--fut-tint); background: var(--fut-tint-soft); }
+.rp-stress-grade.open { color: var(--rp-warn); background: var(--rp-warn-soft); }
+.rp-stress-list { border-top: 1px solid rgba(0, 0, 0, 0.07); padding-top: 0.55rem !important; }
+.rp-verdict-foot { display: flex; justify-content: flex-start; }
+.rp-stress-list { list-style: none; margin: 0.2rem 0 0; padding: 0; display: grid; gap: 0.35rem; font-size: 0.98rem; line-height: 1.5; color: var(--rp-body); }
+.rp-stress-list li { display: flex; gap: 0.5rem; align-items: baseline; }
+.rp-stress-list b { font-weight: 600; color: var(--rp-ink); }
+.rp-stress-mark { flex: none; width: 1.1rem; text-align: center; font-weight: 700; color: var(--fut-tint); }
+.rp-stress-list li.moved .rp-stress-mark { color: var(--rp-warn); }
 .rp-verdict-note { font-size: 0.86rem; color: var(--rp-muted); line-height: 1.5; }
 .rp-verdict-more .rp-verdict-note { margin-top: 0.5rem; }
 @media (max-width: 720px) {
@@ -1944,10 +1922,3 @@
     .rp-verdict-big { font-size: 1.5rem; }
 }
 
-/* On a phone the summary pills wrap to three or four rows. Pinned to the top they
-   cover a quarter of the screen, so there they scroll away with the page. */
-@media (max-width: 840px) {
-    .rp-mini-bar {
-        position: static;
-    }
-}

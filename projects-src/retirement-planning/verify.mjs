@@ -294,4 +294,66 @@ assert.ok(comfortable.recommended.payoutAt90Today >= topFloor * 0.98 - 1e-9, "so
 assert.equal(comfortable.recommended.option.cpfPlan, "escalating", "which is an Escalating plan");
 assert.ok(comfortable.recommended.option.oneOffTopup > 0, "with a top-up");
 
+// The stress check: one input moved per case, and the answer compared with the base.
+const { stressCases, compareToBase, createStressCheck } = await import("../../static/projects/retirement-planning/models/cpf-decision.js");
+const givingFamily = { ...verdictProfile, familyContributors: [{ name: "Child", marginalTaxRate: 0.1, amount: 8_000, cadence: "annual", activeYears: 10 }] };
+const cases = stressCases(givingFamily, { ...verdictPlan, monthlySupport: 500 }, today);
+assert.deepEqual(cases.map((item) => item.id), ["spend-up", "spend-down", "savings-down", "family-stops", "year-older"], "five cases when the family gives and she is under 69");
+const byId = Object.fromEntries(cases.map((item) => [item.id, item]));
+assert.equal(byId["spend-up"].profile.basicSpendMonthly, Math.round(givingFamily.basicSpendMonthly * 1.15), "spending 15% up");
+assert.equal(byId["savings-down"].profile.bankCash, Math.round(givingFamily.bankCash * 0.8), "bank savings a fifth down");
+assert.equal(byId["family-stops"].profile.familyContributors.length, 0, "family top-ups removed");
+assert.equal(byId["family-stops"].plan.monthlySupport, 0, "and family support removed");
+assert.equal(Number(byId["year-older"].profile.birthDate.slice(0, 4)), Number(givingFamily.birthDate.slice(0, 4)) - 1, "born a year earlier");
+assert.equal(givingFamily.familyContributors.length, 1, "the profile passed in is left alone");
+assert.ok(!stressCases({ ...verdictProfile, familyContributors: [] }, { ...verdictPlan, monthlySupport: 0 }, today).some((item) => item.id === "family-stops"), "no family case when the family gives nothing");
+const sameAsBase = compareToBase("spend-up", verdict, verdict);
+assert.ok(sameAsBase.moveHolds && sameAsBase.sameMove && sameAsBase.samePlan && sameAsBase.sameAge, "an identical answer reads as unchanged");
+const shifted = structuredClone(verdict);
+shifted.recommended.option.payoutStartAge += 1;
+assert.equal(compareToBase("spend-up", verdict, shifted).sameAge, false, "a later start age is a change");
+assert.equal(compareToBase("year-older", verdict, shifted).sameAge, true, "except for someone a year older, where it is the same wait");
+shifted.recommended.option.oneOffTopup = 0;
+assert.equal(compareToBase("spend-up", verdict, shifted).moveHolds, verdict.recommended.option.oneOffTopup < 2_000, "dropping the top-up is a change of direction");
+shifted.recommended.option.oneOffTopup = verdict.recommended.option.oneOffTopup + 60_000;
+assert.equal(compareToBase("spend-up", verdict, shifted).sameMove, false, "a much larger top-up is a different amount");
+assert.equal(compareToBase("spend-up", verdict, shifted).moveHolds, verdict.recommended.option.oneOffTopup >= 2_000, "but the same direction when the base also tops up");
+assert.equal(compareToBase("spend-up", verdict, { ...verdict, comparedAtSpendMonthly: verdict.spendNowMonthly * 0.5, comparedLevelHolds: false }).option, null, "a case where nothing lasts ranks nothing");
+const stress = createStressCheck(verdictProfile, verdictPlan, verdict, { paths: 60, now: today });
+let stressSteps = 0;
+while (!stress.step()) stressSteps += 1;
+assert.equal(stress.results().length, stress.total, "the stress check finishes every case");
+assert.ok(stressSteps > stress.total, "one strategy at a time");
+
+// Private links: the figures survive the round trip, and nothing else gets in.
+const { encodeShare, decodeShare } = await import("../../static/projects/retirement-planning/share-link.js");
+const sharedProfile = { ...structuredClone(DEFAULT_PROFILE.profile), birthDate: "1960-02-03", sex: "female", ra: 123_456, oa: 7_890, receivingCpfLife: true, chronicConditions: ["diabetes"], familyContributors: [{ name: "女儿", marginalTaxRate: 0.07, amount: 4_000, cadence: "annual", activeYears: 5 }] };
+const sharedPlan = { ...structuredClone(DEFAULT_PROFILE.plans[0]), id: "plan-x", profileId: "profile-x", cpfPlan: "escalating", payoutStartAge: 67, oneOffTopup: 50_000, monthlySupport: 300 };
+const fragment = encodeShare("妈妈", sharedProfile, sharedPlan);
+assert.match(fragment, /^p=[A-Za-z0-9_-]+$/, "the link part is safe to put in an address");
+const back = decodeShare(`#${fragment}`);
+assert.equal(back.name, "妈妈", "the name comes back");
+assert.deepEqual(back.profile, sharedProfile, "the profile comes back whole");
+assert.equal(back.plan.payoutStartAge, 67);
+assert.equal(back.plan.oneOffTopup, 50_000);
+assert.equal(back.plan.monthlySupport, 300);
+assert.equal("id" in back.plan, false, "the plan's own id does not travel");
+const hostile = (payload) => `p=${Buffer.from(JSON.stringify(payload)).toString("base64url")}`;
+const bad = decodeShare(hostile({ v: 1, n: "<img src=x onerror=alert(1)>", p: { ra: "lots", sex: "<b>", medications: "<script>1</script>", birthDate: "soon", chronicConditions: ["ok", "<i>"], familyContributors: [{ name: "<x>", amount: 5 }, "junk"], insurance: "none", extra: { deep: true }, __proto__: { polluted: true } }, s: { cpfPlan: "gold", payoutStartAge: "70" } }));
+assert.equal(bad.name, DEFAULT_PROFILE.name, "a name with markup is dropped");
+assert.equal(bad.profile.ra, DEFAULT_PROFILE.profile.ra, "text where a number belongs is dropped");
+assert.equal(bad.profile.sex, DEFAULT_PROFILE.profile.sex, "an unknown choice is dropped");
+assert.equal(bad.profile.medications, DEFAULT_PROFILE.profile.medications, "text with markup is dropped");
+assert.equal(bad.profile.birthDate, DEFAULT_PROFILE.profile.birthDate, "a date that is not a date is dropped");
+assert.deepEqual(bad.profile.chronicConditions, ["ok"], "list entries with markup are dropped");
+assert.deepEqual(bad.profile.familyContributors, [{ name: "", marginalTaxRate: 0, amount: 5, cadence: "annual", activeYears: 0 }], "list entries keep only clean fields");
+assert.deepEqual(bad.profile.insurance, DEFAULT_PROFILE.profile.insurance, "text where a group belongs is dropped");
+assert.equal("extra" in bad.profile, false, "fields the planner does not have are ignored");
+assert.equal({}.polluted, undefined, "and nothing reaches the object prototype");
+assert.equal(bad.plan.cpfPlan, DEFAULT_PROFILE.plans[0].cpfPlan);
+assert.equal(bad.plan.payoutStartAge, DEFAULT_PROFILE.plans[0].payoutStartAge);
+assert.equal(decodeShare("#p=not-json"), null, "an unreadable link is ignored");
+assert.equal(decodeShare("#results"), null, "an ordinary anchor is ignored");
+assert.equal(decodeShare(hostile({ v: 2, p: {} })), null, "an unknown version is ignored");
+
 console.log("retirement-planning verification passed");

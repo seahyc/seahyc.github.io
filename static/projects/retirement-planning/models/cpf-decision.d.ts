@@ -75,3 +75,29 @@ export declare function createDecisionSearch(profile: ProfileData, plan: PlanDat
 export declare function analyseDecision(profile: ProfileData, plan: PlanData, options?: DecisionOptions): DecisionAnalysis;
 export type DecisionSearch = ReturnType<typeof createDecisionSearch>;
 export declare function decisionCacheKey(profile: ProfileData, plan: PlanData): string;
+export type StressId = "spend-up" | "spend-down" | "savings-down" | "family-stops" | "year-older";
+export interface StressCase {
+    id: StressId;
+    profile: ProfileData;
+    plan: PlanData;
+}
+export interface StressResult {
+    id: StressId;
+    option: StrategyOption | null;
+    okOf100: number;
+    moveHolds: boolean;
+    sameMove: boolean;
+    samePlan: boolean;
+    sameAge: boolean;
+}
+export declare const STRESS_SPEND_SHARE = 0.15;
+export declare const STRESS_SAVINGS_SHARE = 0.2;
+export declare function stressCases(profile: ProfileData, plan: PlanData, now?: Date): StressCase[];
+export declare function compareToBase(id: StressId, base: DecisionAnalysis, other: DecisionAnalysis): StressResult;
+export declare function createStressCheck(profile: ProfileData, plan: PlanData, base: DecisionAnalysis, options?: DecisionOptions): {
+    total: number;
+    readonly done: number;
+    results(): StressResult[];
+    step(): boolean;
+};
+export type StressCheck = ReturnType<typeof createStressCheck>;

@@ -490,3 +490,134 @@ export function decisionCacheKey(profile: ProfileData, plan: PlanData): string {
   void cpfPlan; void payoutStartAge; void oneOffTopup; void topupSource; void name; void notes;
   return String(hashSeed(JSON.stringify([profile, rest])));
 }
+
+// How far the answer can be trusted when the figures entered are a little off.
+//
+// Nobody knows their spending to the dollar, savings move, and family help can stop.
+// Each case below changes one input, runs the whole search again, and reports whether
+// the answer moved. A step that survives every case can be taken without first
+// pinning those inputs down. The cases use fewer futures than the main search: they
+// are asked only whether the answer changes, not by how many futures.
+
+export type StressId = "spend-up" | "spend-down" | "savings-down" | "family-stops" | "year-older";
+
+export interface StressCase {
+  id: StressId;
+  profile: ProfileData;
+  plan: PlanData;
+}
+
+export interface StressResult {
+  id: StressId;
+  // Null when no strategy lasts in this case, so the search ranks nothing.
+  option: StrategyOption | null;
+  okOf100: number;
+  // The step for today points the same way: money moved into the RA in both, or in
+  // neither. The amount may differ.
+  moveHolds: boolean;
+  // The same amount moved into the RA now, give or take a sixth.
+  sameMove: boolean;
+  samePlan: boolean;
+  // For "year-older" the same age, or one year later, counts as the same: the wait
+  // from today is what was chosen.
+  sameAge: boolean;
+}
+
+// The share by which spending and savings are moved in the stress cases.
+export const STRESS_SPEND_SHARE = 0.15;
+export const STRESS_SAVINGS_SHARE = 0.2;
+const STRESS_PATHS = 400;
+const SAME_MOVE_SHARE = 1 / 6;
+const SAME_MOVE_FLOOR = 10000;
+
+export function stressCases(profile: ProfileData, plan: PlanData, now = new Date()): StressCase[] {
+  const cases: StressCase[] = [];
+  const add = (id: StressId, change: (p: ProfileData, s: PlanData) => void) => {
+    const p = structuredClone(profile);
+    const s = structuredClone(plan);
+    change(p, s);
+    cases.push({ id, profile: p, plan: s });
+  };
+  const scaleSpend = (factor: number) => (p: ProfileData) => {
+    p.basicSpendMonthly = Math.round(p.basicSpendMonthly * factor);
+    p.discretionarySpendAnnual = Math.round(p.discretionarySpendAnnual * factor);
+  };
+  if (monthlySpend(profile) > 0) {
+    add("spend-up", scaleSpend(1 + STRESS_SPEND_SHARE));
+    add("spend-down", scaleSpend(1 - STRESS_SPEND_SHARE));
+  }
+  if (profile.bankCash + profile.marketAssets > 0) {
+    add("savings-down", (p) => {
+      p.bankCash = Math.round(p.bankCash * (1 - STRESS_SAVINGS_SHARE));
+      p.marketAssets = Math.round(p.marketAssets * (1 - STRESS_SAVINGS_SHARE));
+    });
+  }
+  const familyGives = profile.familyContributors.some((item) => item.amount > 0 && item.activeYears > 0) || (plan.monthlySupport || 0) > 0;
+  if (familyGives) {
+    add("family-stops", (p, s) => {
+      p.familyContributors = [];
+      s.monthlySupport = 0;
+    });
+  }
+  const born = new Date(profile.birthDate);
+  if (!Number.isNaN(born.getTime())) {
+    const ageNextYear = (now.getTime() - born.getTime()) / (365.25 * 24 * 3600 * 1000) + 1;
+    if (ageNextYear < 70) {
+      add("year-older", (p) => {
+        p.birthDate = `${born.getUTCFullYear() - 1}${p.birthDate.slice(4)}`;
+      });
+    }
+  }
+  return cases;
+}
+
+function rankedNothing(analysis: DecisionAnalysis): boolean {
+  return analysis.comparedAtSpendMonthly < analysis.spendNowMonthly - 1 && !analysis.comparedLevelHolds;
+}
+
+export function compareToBase(id: StressId, base: DecisionAnalysis, other: DecisionAnalysis): StressResult {
+  if (rankedNothing(other)) return { id, option: null, okOf100: other.recommended.okOf100, moveHolds: false, sameMove: false, samePlan: false, sameAge: false };
+  const a = base.recommended.option;
+  const b = other.recommended.option;
+  const tolerance = Math.max(SAME_MOVE_FLOOR, a.oneOffTopup * SAME_MOVE_SHARE);
+  const bothNone = a.oneOffTopup < MIN_TOPUP && b.oneOffTopup < MIN_TOPUP;
+  const bothSome = a.oneOffTopup >= MIN_TOPUP && b.oneOffTopup >= MIN_TOPUP;
+  return {
+    id,
+    option: b,
+    okOf100: other.recommended.okOf100,
+    moveHolds: bothNone || bothSome,
+    sameMove: bothNone || (bothSome && Math.abs(a.oneOffTopup - b.oneOffTopup) <= tolerance),
+    samePlan: a.cpfPlan === b.cpfPlan,
+    sameAge: b.payoutStartAge === a.payoutStartAge || (id === "year-older" && b.payoutStartAge === a.payoutStartAge + 1),
+  };
+}
+
+// Runs the stress cases one strategy at a time, like the main search, so a browser
+// stays responsive. `results()` grows as each case finishes.
+export function createStressCheck(profile: ProfileData, plan: PlanData, base: DecisionAnalysis, options: DecisionOptions = {}) {
+  const cases = rankedNothing(base) ? [] : stressCases(profile, plan, options.now ?? new Date());
+  const results: StressResult[] = [];
+  let search: DecisionSearch | null = null;
+  return {
+    total: cases.length,
+    get done(): number {
+      return results.length;
+    },
+    results(): StressResult[] {
+      return results;
+    },
+    step(): boolean {
+      const next = cases[results.length];
+      if (!next) return true;
+      search ??= createDecisionSearch(next.profile, next.plan, { ...options, paths: options.paths ?? STRESS_PATHS });
+      if (search.step()) {
+        results.push(compareToBase(next.id, base, search.result() as DecisionAnalysis));
+        search = null;
+      }
+      return results.length >= cases.length;
+    },
+  };
+}
+
+export type StressCheck = ReturnType<typeof createStressCheck>;
