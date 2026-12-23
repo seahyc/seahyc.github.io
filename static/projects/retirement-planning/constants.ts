@@ -47,7 +47,9 @@ export const QUICK_ACTIONS = {
 
 const defaultCpfPlan: CpfPlanType = "escalating";
 
-export const DEFAULT_PROFILE: {
+// A made-up retiree. Private links are written as differences from this profile, so it
+// must not change: a link made last year has to read the same next year.
+export const SAMPLE_PROFILE: {
   name: string;
   profile: ProfileRecord["profile"];
   plans: Omit<PlanData, "id" | "profileId">[];
@@ -127,6 +129,13 @@ export const DEFAULT_PROFILE: {
     },
   ],
 };
+
+// The profile the planner opens with.
+export const DEFAULT_PROFILE: {
+  name: string;
+  profile: ProfileRecord["profile"];
+  plans: Omit<PlanData, "id" | "profileId">[];
+} = SAMPLE_PROFILE;
 
 export const CREATE_PROFILE_NAME = (existing: number): string => `Profile ${existing + 1}`;
 export const CREATE_PLAN_NAME = (existing: number): string => `Plan ${existing + 1}`;

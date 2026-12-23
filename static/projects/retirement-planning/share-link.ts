@@ -1,4 +1,4 @@
-import { DEFAULT_PROFILE } from "./constants.js";
+import { SAMPLE_PROFILE } from "./constants.js";
 import type { PlanData, ProfileData } from "./types.js";
 
 // A private link carries one person's figures in the part of the address after "#".
@@ -141,11 +141,11 @@ function planSettings(plan: PlanData | Omit<PlanData, "id" | "profileId">): Reco
 
 // The part of the address after "#" for this person's figures.
 export function encodeShare(name: string, profile: ProfileData, plan: PlanData): string {
-  const defaults = DEFAULT_PROFILE.plans[0] as Omit<PlanData, "id" | "profileId">;
+  const defaults = SAMPLE_PROFILE.plans[0] as Omit<PlanData, "id" | "profileId">;
   const payload = {
     v: 1,
     n: name,
-    p: difference(profile as unknown as Record<string, unknown>, DEFAULT_PROFILE.profile as unknown as Record<string, unknown>),
+    p: difference(profile as unknown as Record<string, unknown>, SAMPLE_PROFILE.profile as unknown as Record<string, unknown>),
     s: difference(planSettings(plan), planSettings(defaults)),
   };
   return PREFIX + toBase64Url(JSON.stringify(payload));
@@ -159,12 +159,14 @@ export function decodeShare(fragment: string): SharedPlan | null {
   try {
     const payload = JSON.parse(fromBase64Url(text.slice(PREFIX.length))) as { v?: unknown; n?: unknown; p?: unknown; s?: unknown };
     if (!payload || typeof payload !== "object" || payload.v !== 1) return null;
-    const profile = adopt(structuredClone(DEFAULT_PROFILE.profile), payload.p ?? {});
+    const profile = adopt(structuredClone(SAMPLE_PROFILE.profile), payload.p ?? {});
     // The policy year is this device's business, not the link's.
-    profile.cpfCohortYear = DEFAULT_PROFILE.profile.cpfCohortYear;
+    profile.cpfCohortYear = SAMPLE_PROFILE.profile.cpfCohortYear;
+    const asOf = (payload.p as Record<string, unknown> | undefined)?.figuresAsOf;
+    if (typeof asOf === "string" && /^\d{4}-\d{2}$/.test(asOf)) profile.figuresAsOf = asOf;
     const receiving = (payload.p as Record<string, unknown> | undefined)?.receivingCpfLife;
     if (typeof receiving === "boolean") profile.receivingCpfLife = receiving;
-    const plan = adopt(structuredClone(planSettings(DEFAULT_PROFILE.plans[0] as Omit<PlanData, "id" | "profileId">)), payload.s ?? {}) as unknown as Omit<PlanData, "id" | "profileId">;
+    const plan = adopt(structuredClone(planSettings(SAMPLE_PROFILE.plans[0] as Omit<PlanData, "id" | "profileId">)), payload.s ?? {}) as unknown as Omit<PlanData, "id" | "profileId">;
     const name = typeof payload.n === "string" ? (cleanText(payload.n) ?? "").slice(0, 60) : "";
     return { name, profile, plan };
   } catch {
