@@ -94,7 +94,7 @@ export const DEFAULT_PROFILE = {
             payoutStartAge: 65,
             recurringTopupAnnual: 6000,
             oneOffTopup: 0,
-            topupSource: "cash",
+            topupSource: "oa-first",
             childSupportStrategy: "tax-efficient",
             medicalScenario: "insurance-default",
             careSetting: "public",

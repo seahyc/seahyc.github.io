@@ -2,8 +2,12 @@ import type { CpfPolicyResolution, FamilyTopupModel, PlanData, ProfileData } fro
 export declare function buildCpfLedger(profile: ProfileData, plan: PlanData, mortalityYears?: number, familyRows?: Array<FamilyTopupModel & {
     activeYears?: number;
     allowedTopup?: number;
-}>): {
+}>, now?: Date, ownTopupsStopAtRow?: number): {
     initialPayout: number;
+    premiumAtStart: number;
+    startAge: number;
+    calibration: number;
+    alreadyReceiving: boolean;
     rows: {
         age: number;
         oa: number;
@@ -14,10 +18,12 @@ export declare function buildCpfLedger(profile: ProfileData, plan: PlanData, mor
         cpfInvestments: number;
         familyTopup: number;
         ownTopup: number;
+        oaTransfer: number;
         payoutMonthly: number;
         payoutAnnual: number;
         cumulativePayouts: number;
         premiumEquivalent: number;
+        cpfLifePremium: number;
         ers: number;
         frs: number;
         bhs: number;
@@ -38,3 +44,4 @@ export declare function buildCpfLedger(profile: ProfileData, plan: PlanData, mor
     }[];
     policyTrace: CpfPolicyResolution[];
 };
+export declare function computeCpfLifeInitial(profile: ProfileData, plan: PlanData, now?: Date): number;

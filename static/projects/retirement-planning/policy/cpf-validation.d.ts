@@ -6,3 +6,4 @@ export declare function normalizePlanToConstraints(profile: ProfileData, plan: P
     plan: PlanData;
     constraints: ConstraintSet;
 };
+export declare function retirementSavingsSetAside(profile: ProfileData, ra?: number, now?: Date): number;
