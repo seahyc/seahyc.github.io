@@ -57,7 +57,8 @@ export const LOCAL_INSURANCE_DB = {
 };
 export function getRiderOptions(insurance) {
     const providerName = insurance.shieldProvider || "public";
-    const options = INSURANCE_RIDER_CATALOG[providerName] ?? INSURANCE_RIDER_CATALOG.public ?? [];
+    // Own entries only: an insurer named "constructor" is simply unknown.
+    const options = (Object.hasOwn(INSURANCE_RIDER_CATALOG, providerName) ? INSURANCE_RIDER_CATALOG[providerName] : undefined) ?? INSURANCE_RIDER_CATALOG.public ?? [];
     const planName = insurance.shieldPlan || "";
     if (/standard/i.test(planName))
         return options.filter((item) => item.id === "none" || !/private|elite|premier/i.test(item.id));
@@ -72,8 +73,11 @@ export function getInsuranceCatalogSelection(insurance) {
     return { planEntry, riderEntry };
 }
 export function resolveInsurancePlan(insurance) {
-    const provider = LOCAL_INSURANCE_DB.providers[insurance.shieldProvider || "public"] ?? { plans: {} };
-    const basePlan = provider.plans[insurance.shieldPlan || "medishield"] ?? provider.plans.medishield ?? Object.values(provider.plans)[0] ?? {};
+    // Own entries only: a provider or plan named "constructor" must not find the one
+    // every object inherits.
+    const own = (table, key) => (Object.hasOwn(table, key) ? table[key] : undefined);
+    const provider = own(LOCAL_INSURANCE_DB.providers, insurance.shieldProvider || "public") ?? { plans: {} };
+    const basePlan = own(provider.plans, insurance.shieldPlan || "medishield") ?? provider.plans.medishield ?? Object.values(provider.plans)[0] ?? {};
     const rider = getRiderOptions(insurance).find((item) => item.id === insurance.rider) || getRiderOptions(insurance)[0];
     if (!rider || rider.id === "none")
         return { ...basePlan, selectedRiderId: "none", selectedRiderLabel: "No rider" };
