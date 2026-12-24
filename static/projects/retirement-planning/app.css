@@ -1983,7 +1983,7 @@ html.rp-big { --rp-rem: 1.92rem; }
 .rp-progress i { display: block; height: 100%; background: var(--fut-tint); border-radius: 999px; transition: width 0.2s linear; }
 /* A letter is read in a column, not across a wide screen. The two folds line up with
    it while shut and take the full width once opened, for their charts and tables. */
-.rp-app > .rp-topbar, .rp-app > .rp-letter, .rp-app > .rp-verdict, .rp-app > .rp-big-fold { box-sizing: border-box; width: 100%; max-width: calc(52 * var(--rp-rem)); margin-left: auto; margin-right: auto; }
+.rp-app > .rp-sample-note, .rp-app > .rp-topbar, .rp-app > .rp-letter, .rp-app > .rp-verdict, .rp-app > .rp-big-fold { box-sizing: border-box; width: 100%; max-width: calc(52 * var(--rp-rem)); margin-left: auto; margin-right: auto; }
 .rp-app > .rp-big-fold[open] { max-width: none; }
 .rp-big-fold > summary { min-height: calc(3.2 * var(--rp-rem)); display: grid; grid-template-columns: minmax(0, 1fr) auto; column-gap: var(--rp-rem); row-gap: calc(0.1 * var(--rp-rem)); font-size: calc(1.15 * var(--rp-rem)); }
 .rp-big-fold > summary > .rp-manage-summary { grid-column: 1; grid-row: 2; font-size: var(--rp-rem); color: var(--rp-body); }
@@ -2022,3 +2022,7 @@ html.rp-big { --rp-rem: 1.92rem; }
 #rp-play-fold .rp-rail-range-ends { font-size: calc(0.95 * var(--rp-rem)); }
 /* The title sits on the same column as the letter under it. */
 .rp-page-header { box-sizing: border-box; width: 100%; max-width: calc(52 * var(--rp-rem)); margin-left: auto; margin-right: auto; }
+/* Shown only while the page holds the made-up retiree: says so before anything else. */
+.rp-sample-note { display: grid; gap: calc(0.7 * var(--rp-rem)); justify-items: start; margin-bottom: var(--rp-rem); padding: var(--rp-rem) calc(1.2 * var(--rp-rem)); border-radius: calc(0.9 * var(--rp-rem)); background: var(--rp-warn-soft); color: var(--rp-ink); font-size: calc(1.1 * var(--rp-rem)); line-height: 1.6; }
+.rp-sample-note p { margin: 0; }
+.rp-sample-note .rp-btn { min-height: calc(2.9 * var(--rp-rem)); font-size: var(--rp-rem); }

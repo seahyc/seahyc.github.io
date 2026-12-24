@@ -394,14 +394,16 @@ assert.equal(decodeShare("#p=not-json"), null, "an unreadable link is ignored");
 assert.equal(decodeShare("#results"), null, "an ordinary anchor is ignored");
 assert.equal(decodeShare(hostile({ v: 2, p: {} })), null, "an unknown version is ignored");
 
-// The planner opens with a real person's figures; links and these checks keep to the
-// made-up retiree, so neither moves when her figures are brought up to date.
-const { DEFAULT_PROFILE: OPENING_PROFILE } = await import("../../static/projects/retirement-planning/constants.js");
-assert.notEqual(OPENING_PROFILE.name, DEFAULT_PROFILE.name, "the opening profile is not the made-up one");
-assert.match(OPENING_PROFILE.profile.figuresAsOf, /^\d{4}-\d{2}$/, "and says which month its figures are from");
-const opening = decodeShare(encodeShare(OPENING_PROFILE.name, OPENING_PROFILE.profile, { ...OPENING_PROFILE.plans[0], id: "a", profileId: "b" }));
-assert.deepEqual(opening.profile, { ...OPENING_PROFILE.profile, cpfCohortYear: DEFAULT_PROFILE.profile.cpfCohortYear }, "her figures survive a private link, month included");
+// The page opens with the made-up retiree. A real person's figures are not in this
+// public code: they travel in a private link, with the month they were read.
+const constants = await import("../../static/projects/retirement-planning/constants.js");
+assert.equal(constants.DEFAULT_PROFILE, undefined, "no real person's figures are built into the page");
+assert.equal(DEFAULT_PROFILE.profile.figuresAsOf, undefined, "the made-up retiree has no statement month");
+const dated = { ...sharedProfile, figuresAsOf: "2026-03" };
+const datedBack = decodeShare(encodeShare("Mom", dated, sharedPlan));
+assert.equal(datedBack.name, "Mom");
+assert.equal(datedBack.profile.figuresAsOf, "2026-03", "the month of the figures survives a private link");
+assert.equal(datedBack.profile.ra, dated.ra);
 assert.equal(decodeShare(hostile({ v: 1, n: "x", p: { figuresAsOf: "<b>" } })).profile.figuresAsOf, undefined, "a month that is not a month is ignored");
-assert.doesNotThrow(() => analyseDecision(OPENING_PROFILE.profile, { ...OPENING_PROFILE.plans[0], id: "a", profileId: "b" }, { paths: 40 }), "and the planner gives her an answer");
 
 console.log("retirement-planning verification passed");

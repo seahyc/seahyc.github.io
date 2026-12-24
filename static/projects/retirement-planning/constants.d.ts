@@ -61,11 +61,6 @@ export declare const SAMPLE_PROFILE: {
     profile: ProfileRecord["profile"];
     plans: Omit<PlanData, "id" | "profileId">[];
 };
-export declare const DEFAULT_PROFILE: {
-    name: string;
-    profile: ProfileRecord["profile"];
-    plans: Omit<PlanData, "id" | "profileId">[];
-};
 export declare const CREATE_PROFILE_NAME: (existing: number) => string;
 export declare const CREATE_PLAN_NAME: (existing: number) => string;
 export declare const APPENDIX_PRESETS: Array<{

@@ -9,6 +9,10 @@
 # seahyingcong@gmail.com
 
 User-agent: *
+# The retirement planner's scripts and saved source pages. The page itself carries a
+# noindex tag, which a crawler has to be allowed to read.
+Disallow: /making/retirement-planning/
+Disallow: /projects/retirement-planning/
 Allow: /
 
 Sitemap: https://seahyingcong.com/sitemap.xml
