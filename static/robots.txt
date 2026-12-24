@@ -10,7 +10,10 @@
 
 User-agent: *
 # The retirement planner's scripts and saved source pages. The page itself carries a
-# noindex tag, which a crawler has to be allowed to read.
+# noindex tag, which a crawler has to be allowed to read. So does the page's old
+# address, which forwards to it: the first line lets a crawler open that one address
+# and nothing else under it.
+Allow: /projects/retirement-planning/$
 Disallow: /making/retirement-planning/
 Disallow: /projects/retirement-planning/
 Allow: /
