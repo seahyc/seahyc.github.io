@@ -1,4 +1,4 @@
-import { APP_STORAGE_KEY, DEFAULT_PROFILE } from "./constants.js";
+import { APP_STORAGE_KEY, SAMPLE_PROFILE } from "./constants.js";
 const DB_NAME = "retirement-planning-os";
 const DB_VERSION = 1;
 const STATE_STORE = "state";
@@ -30,11 +30,11 @@ function seedState() {
     const planId = makeId("plan");
     const profile = {
         id: profileId,
-        name: DEFAULT_PROFILE.name,
-        profile: clone(DEFAULT_PROFILE.profile),
+        name: SAMPLE_PROFILE.name,
+        profile: clone(SAMPLE_PROFILE.profile),
         createdAt: new Date().toISOString(),
     };
-    const defaultPlan = clone(DEFAULT_PROFILE.plans[0]);
+    const defaultPlan = clone(SAMPLE_PROFILE.plans[0]);
     const plan = {
         id: planId,
         profileId,

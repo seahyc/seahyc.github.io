@@ -1,4 +1,4 @@
-import { AI_MODES, APPENDIX_PRESETS, DEFAULT_DESTINATION_COSTS, DEFAULT_PROFILE, QUICK_ACTIONS, SAMPLE_PROFILE } from "./constants.js";
+import { AI_MODES, APPENDIX_PRESETS, DEFAULT_DESTINATION_COSTS, QUICK_ACTIONS, SAMPLE_PROFILE } from "./constants.js";
 import { loadState, saveState, wipeState } from "./storage.js";
 import { createProfile, duplicateProfile, deleteProfile } from "./profile-manager.js";
 import { createPlan, duplicatePlan, deletePlan } from "./plan-manager.js";
@@ -227,7 +227,6 @@ function requireState(): AppState {
 
 async function boot() {
   state = await loadState();
-  if (ensureSeedProfile(state)) await saveState(state);
   sanitizeLoadedState(state);
   applyBigText();
   aiCaps = await detectAiCapabilities();
@@ -238,31 +237,6 @@ async function boot() {
   window.addEventListener("hashchange", () => {
     void loadFromLink();
   });
-}
-
-// The planner opens with the figures of the person it was built for. A browser that
-// last came here when it opened with a made-up retiree gets her added once and shown;
-// whatever was saved there stays in the list of profiles.
-const SEED_KEY = "rp-seed-v2";
-function ensureSeedProfile(target: AppState): boolean {
-  try {
-    if (window.localStorage.getItem(SEED_KEY) === "1") return false;
-    window.localStorage.setItem(SEED_KEY, "1");
-  } catch {
-    return false;
-  }
-  let record = target.profiles.find((item) => item.name === DEFAULT_PROFILE.name);
-  if (!record) {
-    record = createProfile(target);
-    record.name = DEFAULT_PROFILE.name;
-    record.profile = structuredClone(DEFAULT_PROFILE.profile);
-    const added = target.plans.find((item) => item.profileId === (record as ProfileRecord).id);
-    if (added) Object.assign(added, structuredClone(DEFAULT_PROFILE.plans[0]));
-  }
-  const plan = target.plans.find((item) => item.profileId === (record as ProfileRecord).id);
-  target.activeProfileId = record.id;
-  if (plan) target.activePlanId = plan.id;
-  return true;
 }
 
 // Larger type for older eyes: one tap, remembered.
@@ -297,12 +271,13 @@ async function loadFromLink(): Promise<boolean> {
   const before = structuredClone(state);
   const wizardWas = wizardOpen;
   try {
-    adoptShared(state, shared);
+    const loaded = adoptShared(state, shared);
     sanitizeLoadedState(state);
     markOnboarded();
     render();
     await saveState(state);
-    showToast("success", t("已载入链接里的资料", "Loaded the figures from the link."));
+    if (loaded) showToast("success", t("已载入链接里的资料", "Loaded the figures from the link."));
+    else showToast("info", t("这里的数字比链接里的新，所以没有改动。", "The figures here are newer than the ones in the link, so they were kept."));
   } catch (error) {
     console.warn("Could not load the figures from the link.", error);
     state = before;
@@ -313,19 +288,25 @@ async function loadFromLink(): Promise<boolean> {
   return true;
 }
 
-function adoptShared(target: AppState, shared: SharedPlan): void {
+function adoptShared(target: AppState, shared: SharedPlan): boolean {
   // Opening the same link twice updates that person instead of adding a second copy.
   // The sample profile's name is never matched: most people never rename it, so their
   // own figures sit under it and must not be overwritten by someone else's.
   const name = shared.name && shared.name !== SAMPLE_PROFILE.name ? shared.name : t("收到的资料", "Shared figures");
-  const record = target.profiles.find((item) => item.name === name) ?? createProfile(target);
+  const known = target.profiles.find((item) => item.name === name);
+  const record = known ?? createProfile(target);
   const plan = target.plans.find((item) => item.profileId === record.id);
   if (!plan) throw new Error("No plan for the shared profile.");
+  target.activeProfileId = record.id;
+  target.activePlanId = plan.id;
+  // The link is what she taps every time, so it is opened long after it was made. If
+  // the figures were brought up to date in this browser since, the older ones in the
+  // link must not undo that.
+  if (known && (known.profile.figuresAsOf ?? "") > (shared.profile.figuresAsOf ?? "")) return false;
   record.name = name;
   record.profile = shared.profile;
   Object.assign(plan, shared.plan);
-  target.activeProfileId = record.id;
-  target.activePlanId = plan.id;
+  return true;
 }
 
 function render(): void {
@@ -612,6 +593,7 @@ function personName(name: string): string {
 }
 
 function planTitle(name: string): string {
+  if (name === SAMPLE_PROFILE.name) return t("退休计划（示范数字）", "Retirement plan (sample figures)");
   const who = personName(name);
   if (who === "You") return "Your retirement plan";
   return t(`${who}的退休计划`, `${who}'s retirement plan`);
@@ -629,6 +611,11 @@ function renderTopBar(profileRecord: ProfileRecord): string {
   const asOf = profileRecord.profile.figuresAsOf ? monthInWords(profileRecord.profile.figuresAsOf) : "";
   const big = isBigText();
   return `
+    ${profileRecord.name === SAMPLE_PROFILE.name ? `
+    <section class="rp-sample-note" role="note">
+      <p><b>${t("这些是示范数字，不是您的。", "These are sample figures, not yours.")}</b> ${t("家人发了链接给您的话，请点那个链接打开。", "If family sent you a link, open that link instead.")}</p>
+      <button type="button" class="rp-btn soft" data-action="own-figures">${t("填自己的数字", "Enter your own figures")}</button>
+    </section>` : ""}
     <section class="rp-topbar">
       <div class="rp-topbar-who">
         ${asOf ? `<span>${t(`按 ${asOf}的数字算的。`, `Worked out from the figures of ${asOf}.`)}</span>` : ""}
@@ -2712,7 +2699,7 @@ function bindActions(planResults: PlanBundle[], activeBundle: PlanBundle, compar
     fold.open = true;
     fold.scrollIntoView({ behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth", block: "start" });
   });
-  app.querySelector("[data-action='own-figures']")?.addEventListener("click", async () => {
+  app.querySelectorAll("[data-action='own-figures']").forEach((button) => button.addEventListener("click", async () => {
     if (!state) return;
     // A new profile, so the three questions never write over the one on screen.
     const record = createProfile(state);
@@ -2720,7 +2707,7 @@ function bindActions(planResults: PlanBundle[], activeBundle: PlanBundle, compar
     await saveState(state);
     wizardOpen = true;
     render();
-  });
+  }));
   app.querySelector("[data-action='copy-share-link']")?.addEventListener("click", async () => {
     if (!state) return;
     const record = getActiveProfile(state);
