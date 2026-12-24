@@ -1,0 +1,15 @@
+{{- /* The page an old address forwards from. It matches Hugo's built-in one, plus one
+       thing: when the page it forwards to asks not to be indexed (noindex: true), the old
+       address says so too. Without this a search engine keeps listing the old address. */ -}}
+<!DOCTYPE html>
+<html{{ with site.Language.LanguageCode }} lang="{{ . }}"{{ end }}>
+  <head>
+    <title>{{ .Permalink }}</title>
+    <link rel="canonical" href="{{ .Permalink }}">
+    {{- with .Page }}{{ if .Params.noindex }}
+    <meta name="robots" content="noindex, nofollow, noarchive">
+    {{- end }}{{ end }}
+    <meta charset="utf-8">
+    <meta http-equiv="refresh" content="0; url={{ .Permalink }}">
+  </head>
+</html>
