@@ -187,7 +187,7 @@ function bindLangToggle(root: ParentNode): void {
 }
 
 function futuresPlayLabel(): string {
-  return t("▶ 播放 100 个未来", "▶ Play the 100 futures");
+  return t("▶ 播放这 100 种情况", "▶ Play the 100 futures");
 }
 
 boot();
@@ -260,7 +260,7 @@ async function loadFromLink(): Promise<boolean> {
   if (!state || !window.location.hash.startsWith("#p=")) return false;
   const shared = decodeShare(window.location.hash);
   window.history.replaceState(null, "", window.location.pathname + window.location.search);
-  const failed = t("这个链接读不了", "That link could not be read.");
+  const failed = t("这个链接打不开", "That link could not be read.");
   if (!shared) {
     render();
     showToast("error", failed);
@@ -276,8 +276,8 @@ async function loadFromLink(): Promise<boolean> {
     markOnboarded();
     render();
     await saveState(state);
-    if (loaded) showToast("success", t("已载入链接里的资料", "Loaded the figures from the link."));
-    else showToast("info", t("这里的数字比链接里的新，所以没有改动。", "The figures here are newer than the ones in the link, so they were kept."));
+    if (loaded) showToast("success", t("已经载入链接里的资料", "Loaded the figures from the link."));
+    else showToast("info", t("这里的数字比链接里的新，所以没有更改。", "The figures here are newer than the ones in the link, so they were kept."));
   } catch (error) {
     console.warn("Could not load the figures from the link.", error);
     state = before;
@@ -370,13 +370,13 @@ function render(): void {
 
       <details class="rp-inspector-details rp-big-fold" id="rp-play-fold">
         <summary>
-          <span>${t("想自己试试别的选择？", "Want to try other choices?")}</span>
-          <span class="rp-manage-summary">${t("换一个年龄、计划或数目，看结果怎么变", "Change the age, the plan or the amount and see what happens")}</span>
+          <span>${t("想自己试试看？", "Want to try other choices?")}</span>
+          <span class="rp-manage-summary">${t("换个年龄、计划或数目，看看结果有什么不同", "Change the age, the plan or the amount and see what happens")}</span>
         </summary>
       <section class="rp-card rp-topline-stack" id="rp-outputs">
         <div class="rp-card-body">
           <p class="rp-play-note">${t(
-            "这里的图跟着下面的选择走，所以数字可能和上面的建议不一样。点「套用建议」就会变成建议的做法。",
+            "这里的图会跟着下面选的来变，所以数字可能和上面的建议不一样。按「用建议的做法」，就会换回建议的做法。",
             "The picture here follows the choices below, so its numbers can differ from the advice above. “Use the advice” sets it to the advised choices.",
           )}</p>
           <div id="rp-apply-slot"></div>
@@ -388,23 +388,23 @@ function render(): void {
 
       <details class="rp-inspector-details rp-big-fold" id="rp-family-fold">
         <summary>
-          <span>${t("给家人：改数字、详细图表", "For family: change the figures, detailed charts")}</span>
+          <span>${t("给家人：更改数字、详细图表", "For family: change the figures, detailed charts")}</span>
           <span class="rp-manage-summary">${t("帮忙更新数字的人看这里", "For whoever helps keep the figures up to date")}</span>
         </summary>
 
       <details class="rp-inspector-details rp-settings-fold" id="rp-settings-fold">
         <summary>
-          <span>${t("资料与设置", "Profile & settings")}</span>
-          <span class="rp-manage-summary">${escapeHtml(getPersonLabel(syncedProfileRecord.name))} · ${escapeHtml(syncedActivePlan.name)} · ${t("修改输入", "edit inputs")}</span>
+          <span>${t("资料和设定", "Profile & settings")}</span>
+          <span class="rp-manage-summary">${escapeHtml(getPersonLabel(syncedProfileRecord.name))} · ${escapeHtml(syncedActivePlan.name)} · ${t("更改资料", "edit inputs")}</span>
         </summary>
       <section class="rp-manage-inline">
         <div class="rp-share-row">
-          <button type="button" class="rp-btn soft" data-action="own-figures">${t("换成另一个人的数字", "Start with someone else's figures")}</button>
-          <span class="rp-share-note">${t("三个问题，新开一份资料。现在这一份会留着。", "Three questions start a new profile. This one is kept.")}</span>
+          <button type="button" class="rp-btn soft" data-action="own-figures">${t("改填另一个人的数字", "Start with someone else's figures")}</button>
+          <span class="rp-share-note">${t("回答三个问题，就会另开一份资料。现在这一份会保留。", "Three questions start a new profile. This one is kept.")}</span>
         </div>
         <div class="rp-share-row">
           <button type="button" class="rp-btn soft" data-action="copy-share-link">${t("复制私人链接", "Copy private link")}</button>
-          <span class="rp-share-note">${t("链接里带着这里填的数字，在另一台手机或电脑打开就会载入。只发给家人。", "The link carries the figures entered here and loads them on another phone or computer. Send it to family only.")}</span>
+          <span class="rp-share-note">${t("链接里有这里填的数字，在另一部手机或电脑打开就会载入。只发给家人。", "The link carries the figures entered here and loads them on another phone or computer. Send it to family only.")}</span>
         </div>
         ${renderStartHereGuide()}
         <details class="rp-inspector-details">
@@ -471,8 +471,8 @@ function render(): void {
 
       <details class="rp-inspector-details rp-expert-fold" id="rp-expert-fold">
         <summary>
-          <span>${t("专家层 · 图表与建议", "Expert layer · charts & analysis")}</span>
-          <span class="rp-manage-summary">${t("图表、建议、医疗与缓冲分析", "Charts, recommendations, medical & buffer analysis")}</span>
+          <span>${t("进阶 · 图表和分析", "Expert layer · charts & analysis")}</span>
+          <span class="rp-manage-summary">${t("图表、建议、医药费和应急钱的分析", "Charts, recommendations, medical & buffer analysis")}</span>
         </summary>
       ${renderPlainEnglishSummary(syncedProfileRecord, syncedActivePlan, activeBundle)}
       ${renderInsuranceReviewAlert(syncedProfileRecord, activeBundle)}
@@ -588,7 +588,7 @@ function render(): void {
 // "Mom" is shown as 妈妈 in Chinese; a profile nobody named is "you".
 function personName(name: string): string {
   if (/^(mom|mum|mother|妈妈|媽媽)$/i.test(name.trim())) return t("妈妈", "Mom");
-  if (isGenericProfileName(name)) return t("您", "You");
+  if (isGenericProfileName(name)) return t("你", "You");
   return firstName(name);
 }
 
@@ -613,12 +613,12 @@ function renderTopBar(profileRecord: ProfileRecord): string {
   return `
     ${profileRecord.name === SAMPLE_PROFILE.name ? `
     <section class="rp-sample-note" role="note">
-      <p><b>${t("这些是示范数字，不是您的。", "These are sample figures, not yours.")}</b> ${t("家人发了链接给您的话，请点那个链接打开。", "If family sent you a link, open that link instead.")}</p>
+      <p><b>${t("这些是示范数字，不是你的。", "These are sample figures, not yours.")}</b> ${t("如果家人发了链接给你，请用那个链接打开。", "If family sent you a link, open that link instead.")}</p>
       <button type="button" class="rp-btn soft" data-action="own-figures">${t("填自己的数字", "Enter your own figures")}</button>
     </section>` : ""}
     <section class="rp-topbar">
       <div class="rp-topbar-who">
-        ${asOf ? `<span>${t(`按 ${asOf}的数字算的。`, `Worked out from the figures of ${asOf}.`)}</span>` : ""}
+        ${asOf ? `<span>${t(`这是按 ${asOf}的数字算的。`, `Worked out from the figures of ${asOf}.`)}</span>` : ""}
         <button type="button" class="rp-linkish" data-action="show-figures">${t("看看用了哪些数字", "See the figures used")}</button>
       </div>
       <div class="rp-topbar-tools">
@@ -922,12 +922,12 @@ function renderSummary(bundle: PlanBundle): string {
   if (!first) return "";
   const perMonth = t("月", "m");
   const cards = [
-    [t("CPF LIFE 每月", "CPF LIFE start"), `${currency.format(bundle.result.cpfInitialPayout)}/${perMonth}`, t(`${planTypeLabel(bundle.plan.cpfPlan)}计划，如有实际入息则据此校准。`, `${planTypeLabel(bundle.plan.cpfPlan)} plan, calibrated to observed payout if one is recorded.`), "neutral"],
-    [t("预计寿命中位", "Median death age"), bundle.result.medianAge.toFixed(1), t(`众数 ${bundle.result.modalAge.toFixed(1)} · p90 ${bundle.result.p90Age.toFixed(1)}`, `Modal ${bundle.result.modalAge.toFixed(1)} · p90 ${bundle.result.p90Age.toFixed(1)}`), "neutral"],
-    [t("平衡缓冲", "Balanced buffer"), currency.format(first.emergencyBalanced), t("按基本开销与年龄调整后的医疗风险建议的储备金。", "Recommended reserve based on basic spend and age-adjusted medical risk."), "positive"],
-    [t("每年医疗现金", "Medical cash / yr"), currency.format(first.medicalCash), t("保险与 MediSave 支付后预计的自付部分。", "Estimated out-of-pocket after insurer and MediSave contributions."), "warning"],
-    [t("家人节税", "Family tax saved / yr"), currency.format(first.taxSavingsAnnual), t("按家人公积金填补与边际税率估算。", "Estimated from modeled family top-ups and marginal tax rates."), "positive"],
-    [t("遗产（中位寿命时）", "Estate at median"), currency.format(lookupByAge(bundle.result.rows, bundle.result.medianAge)?.estateEquivalent || 0), t("接近预计寿命中位时的遗产等值余额。", "Estate-equivalent balance near median life expectancy."), "positive"],
+    [t("终身入息（每月）", "CPF LIFE start"), `${currency.format(bundle.result.cpfInitialPayout)}/${perMonth}`, t(`${planTypeLabel(bundle.plan.cpfPlan)}计划；如果填了公积金 app 显示的入息，就按那个数字调整。`, `${planTypeLabel(bundle.plan.cpfPlan)} plan, calibrated to observed payout if one is recorded.`), "neutral"],
+    [t("预计寿命（中位数）", "Median death age"), bundle.result.medianAge.toFixed(1), t(`众数 ${bundle.result.modalAge.toFixed(1)} · p90 ${bundle.result.p90Age.toFixed(1)}`, `Modal ${bundle.result.modalAge.toFixed(1)} · p90 ${bundle.result.p90Age.toFixed(1)}`), "neutral"],
+    [t("应急的钱（适中）", "Balanced buffer"), currency.format(first.emergencyBalanced), t("根据基本开销和这个年龄的医疗风险，建议留着应急的钱。", "Recommended reserve based on basic spend and age-adjusted medical risk."), "positive"],
+    [t("每年自付的医药费", "Medical cash / yr"), currency.format(first.medicalCash), t("扣掉保险和保健储蓄付的部分，估计还要自己付的钱。", "Estimated out-of-pocket after insurer and MediSave contributions."), "warning"],
+    [t("家人省下的税", "Family tax saved / yr"), currency.format(first.taxSavingsAnnual), t("根据家人填补公积金的数目和他们的税率估算。", "Estimated from modeled family top-ups and marginal tax rates."), "positive"],
+    [t("留下的钱（活到预计寿命时）", "Estate at median"), currency.format(lookupByAge(bundle.result.rows, bundle.result.medianAge)?.estateEquivalent || 0), t("活到预计寿命（中位数）左右时，大约能留下的钱。", "Estate-equivalent balance near median life expectancy."), "positive"],
   ];
   return cards.map(([title, value, note, tone]) => `
     <div class="rp-summary-card ${tone ? `rp-summary-card-${tone}` : ""}">
@@ -971,37 +971,37 @@ function renderOnboarding(): void {
   const d = onboardingDraft;
   const steps = [
     `
-      <div class="rp-onb-q">${t("您哪一年出生？是女士还是先生？", "Which year were you born, and are you a woman or a man?")}</div>
+      <div class="rp-onb-q">${t("你是哪一年出生的？是男是女？", "Which year were you born, and are you a woman or a man?")}</div>
       <div class="rp-onb-row">
         <input type="number" class="rp-onb-input" id="rp-onb-year" inputmode="numeric" min="1930" max="1985" value="${d.birthYear}">
         <span class="rp-onb-unit">${t("年出生", "year of birth")}</span>
       </div>
       <div class="rp-onb-opts">
-        <button type="button" class="rp-onb-opt ${d.sex === "female" ? "sel" : ""}" data-onb-sex="female">${t("女士", "Woman")}</button>
-        <button type="button" class="rp-onb-opt ${d.sex === "male" ? "sel" : ""}" data-onb-sex="male">${t("先生", "Man")}</button>
+        <button type="button" class="rp-onb-opt ${d.sex === "female" ? "sel" : ""}" data-onb-sex="female">${t("女", "Woman")}</button>
+        <button type="button" class="rp-onb-opt ${d.sex === "male" ? "sel" : ""}" data-onb-sex="male">${t("男", "Man")}</button>
       </div>`,
     `
-      <div class="rp-onb-q">${t("您的公积金里，大约有多少钱？", "Roughly how much is in your CPF?")}</div>
-      <div class="rp-onb-hint">${t("💡 打开手机里的 CPF 应用就能看到。不确定？选个大概，随时可改。", "💡 Open the CPF app on your phone to check. Not sure? Pick a rough range — you can change it anytime.")}</div>
+      <div class="rp-onb-q">${t("你的公积金户头里，大概有多少钱？", "Roughly how much is in your CPF?")}</div>
+      <div class="rp-onb-hint">${t("💡 打开手机里的公积金 app（CPF Mobile）就看得到。不确定的话，先选个大概，以后随时可以改。", "💡 Open the CPF app on your phone to check. Not sure? Pick a rough range — you can change it anytime.")}</div>
       <div class="rp-onb-opts rp-onb-stack">
-        <button type="button" class="rp-onb-opt ${d.cpfTotal === 80000 ? "sel" : ""}" data-onb-cpf="80000">${t("少过 $100k", "Under $100k")}</button>
-        <button type="button" class="rp-onb-opt ${d.cpfTotal === 200000 ? "sel" : ""}" data-onb-cpf="200000">$100k – $300k</button>
-        <button type="button" class="rp-onb-opt ${d.cpfTotal === 400000 ? "sel" : ""}" data-onb-cpf="400000">${t("$300k 以上", "Above $300k")}</button>
+        <button type="button" class="rp-onb-opt ${d.cpfTotal === 80000 ? "sel" : ""}" data-onb-cpf="80000">${t("$10 万以下", "Under $100k")}</button>
+        <button type="button" class="rp-onb-opt ${d.cpfTotal === 200000 ? "sel" : ""}" data-onb-cpf="200000">${t("$10 万 – $30 万", "$100k – $300k")}</button>
+        <button type="button" class="rp-onb-opt ${d.cpfTotal === 400000 ? "sel" : ""}" data-onb-cpf="400000">${t("$30 万以上", "Above $300k")}</button>
       </div>
       <div class="rp-onb-row">
-        <span class="rp-onb-unit">${t("✏️ 或输入确切数字：", "✏️ Or enter the exact amount:")}</span>
+        <span class="rp-onb-unit">${t("✏️ 或者自己填数目：", "✏️ Or enter the exact amount:")}</span>
         <input type="number" class="rp-onb-input" id="rp-onb-cpf-exact" inputmode="numeric" min="0" step="1000" placeholder="$">
       </div>`,
     `
-      <div class="rp-onb-q">${t("您每个月大约花多少钱？", "Roughly how much do you spend each month?")}</div>
-      <div class="rp-onb-hint">${t("吃饭、水电、交通，全部算进去。", "Food, bills, transport — everything counted.")}</div>
+      <div class="rp-onb-q">${t("你每个月大概花多少钱？", "Roughly how much do you spend each month?")}</div>
+      <div class="rp-onb-hint">${t("吃的、水电费、车费，全部算在内。", "Food, bills, transport — everything counted.")}</div>
       <div class="rp-onb-opts rp-onb-stack">
-        <button type="button" class="rp-onb-opt ${d.spendMonthly === 1500 ? "sel" : ""}" data-onb-spend="1500">${t("约 $1,500 / 月", "About $1,500 / mo")} <small>${t("简单过日子", "simple")}</small></button>
-        <button type="button" class="rp-onb-opt ${d.spendMonthly === 2300 ? "sel" : ""}" data-onb-spend="2300">${t("约 $2,300 / 月", "About $2,300 / mo")} <small>${t("舒适", "comfortable")}</small></button>
-        <button type="button" class="rp-onb-opt ${d.spendMonthly === 3200 ? "sel" : ""}" data-onb-spend="3200">${t("约 $3,200 / 月", "About $3,200 / mo")} <small>${t("偶尔旅行", "with treats")}</small></button>
+        <button type="button" class="rp-onb-opt ${d.spendMonthly === 1500 ? "sel" : ""}" data-onb-spend="1500">${t("每月大约 $1,500", "About $1,500 / mo")} <small>${t("省着过", "simple")}</small></button>
+        <button type="button" class="rp-onb-opt ${d.spendMonthly === 2300 ? "sel" : ""}" data-onb-spend="2300">${t("每月大约 $2,300", "About $2,300 / mo")} <small>${t("过得舒服", "comfortable")}</small></button>
+        <button type="button" class="rp-onb-opt ${d.spendMonthly === 3200 ? "sel" : ""}" data-onb-spend="3200">${t("每月大约 $3,200", "About $3,200 / mo")} <small>${t("偶尔去旅行", "with treats")}</small></button>
       </div>
       <div class="rp-onb-row">
-        <span class="rp-onb-unit">${t("✏️ 或输入确切数字：", "✏️ Or enter the exact amount:")}</span>
+        <span class="rp-onb-unit">${t("✏️ 或者自己填数目：", "✏️ Or enter the exact amount:")}</span>
         <input type="number" class="rp-onb-input" id="rp-onb-spend-exact" inputmode="numeric" min="0" step="100" placeholder="${t("$ / 月", "$ / mo")}">
       </div>`,
   ];
@@ -1012,20 +1012,20 @@ function renderOnboarding(): void {
         <div class="rp-onb-top">
           <div class="rp-onb-progress">
             ${steps.map((_, i) => `<i class="${i <= d.step ? "on" : ""}"></i>`).join("")}
-            <span>${t(`第 ${d.step + 1} 题 / ${steps.length}`, `Question ${d.step + 1} of ${steps.length}`)}</span>
+            <span>${t(`第 ${d.step + 1} 题，共 ${steps.length} 题`, `Question ${d.step + 1} of ${steps.length}`)}</span>
           </div>
           ${renderLangToggle()}
         </div>
         ${steps[d.step]}
         <div class="rp-onb-sharp">
           <div class="rp-onb-sharp-bar"><span style="width:${Math.round(((d.step + 1) / (steps.length + 1)) * 100)}%"></span></div>
-          <div class="rp-onb-sharp-lbl">${t("每答一题，预测就更清楚", "Each answer sharpens your picture")}</div>
+          <div class="rp-onb-sharp-lbl">${t("每答一题，算得就更准一点", "Each answer sharpens your picture")}</div>
         </div>
         <div class="rp-onb-actions">
-          ${d.step > 0 ? `<button type="button" class="rp-btn soft" data-onb-back>${t("‹ 返回", "‹ Back")}</button>` : ""}
-          <button type="button" class="rp-btn accent rp-onb-next" data-onb-next>${isLast ? t("看我的退休图 →", "See my picture →") : t("下一题 →", "Next →")}</button>
+          ${d.step > 0 ? `<button type="button" class="rp-btn soft" data-onb-back>${t("‹ 上一题", "‹ Back")}</button>` : ""}
+          <button type="button" class="rp-btn accent rp-onb-next" data-onb-next>${isLast ? t("看结果 →", "See my picture →") : t("下一题 →", "Next →")}</button>
         </div>
-        <button type="button" class="rp-onb-skip" data-onb-skip>${t("先跳过，用新加坡平均值（随时可改）", "Skip with Singapore averages (change anytime)")}</button>
+        <button type="button" class="rp-onb-skip" data-onb-skip>${t("先跳过，用新加坡人的平均数字（以后随时可以改）", "Skip with Singapore averages (change anytime)")}</button>
       </div>
     </div>`;
   bindOnboarding(appRoot);
@@ -1124,27 +1124,27 @@ function renderFuturesTopline(bundle: PlanBundle, profile: ProfileData): string 
   const chips = [
     t(`<b>${plan.payoutStartAge} 岁开始领</b>`, `<b>Payouts at ${plan.payoutStartAge}</b>`),
     `<b>${planLabel}</b>`,
-    t(`每月生活费 <b>${currency.format(profile.basicSpendMonthly)}</b>`, `Monthly spend <b>${currency.format(profile.basicSpendMonthly)}</b>`),
-    t(`锁定 <b>${currency.format(plan.oneOffTopup || 0)}</b>`, `Locked in <b>${currency.format(plan.oneOffTopup || 0)}</b>`),
+    t(`每个月开销 <b>${currency.format(profile.basicSpendMonthly)}</b>`, `Monthly spend <b>${currency.format(profile.basicSpendMonthly)}</b>`),
+    t(`转进退休户头 <b>${currency.format(plan.oneOffTopup || 0)}</b>`, `Locked in <b>${currency.format(plan.oneOffTopup || 0)}</b>`),
   ].map((c) => `<span>${c}</span>`).join("");
 
   const tightensLabel = typicalBreach
-    ? t(`约 ${typicalBreach} 岁前变紧`, `tightens before ~${typicalBreach}`)
-    : t("变紧", "tightens");
+    ? t(`大约 ${typicalBreach} 岁以前存款剩下不多`, `tightens before ~${typicalBreach}`)
+    : t("存款剩下不多", "tightens");
 
   return `
     <div class="rp-futures" id="rp-futures">
       <div class="rp-futures-main">
         <div>
           <div class="rp-futures-hero">${t(
-            `<b>${fut.okOf100}</b> / 100 个未来里，钱够用一辈子`,
+            `<b>${fut.okOf100}</b> / 100 种情况，钱够用一辈子`,
             `<b>${fut.okOf100}</b> / 100 futures, your money outlives you`,
           )}</div>
         </div>
-        <div class="rp-futures-dots" aria-label="${t("100 个模拟未来", "100 simulated futures")}">${dots}</div>
+        <div class="rp-futures-dots" aria-label="${t("模拟的 100 种情况", "100 simulated futures")}">${dots}</div>
         <div class="rp-futures-legend">
           <span><i class="good"></i>${t("钱够用", "lasts")} · ${fut.okOf100}</span>
-          <span><i class="bad"></i>${tightensLabel} · ${redOf100}${t("（CPF LIFE 仍月月照付）", " (CPF LIFE keeps paying)")}</span>
+          <span><i class="bad"></i>${tightensLabel} · ${redOf100}${t("（公积金入息还是每个月照发）", " (CPF LIFE keeps paying)")}</span>
         </div>
         <button type="button" class="rp-futures-play" id="rp-futures-play">${futuresPlayLabel()}</button>
       </div>
@@ -1153,7 +1153,7 @@ function renderFuturesTopline(bundle: PlanBundle, profile: ProfileData): string 
           <canvas id="chart-futures-fan" width="760" height="280"></canvas>
         </div>
         <div class="rp-futures-fancaption">${t(
-          "100 个未来里 80 个落在绿色范围内 — 也可能落在外面",
+          "绿色范围：100 种情况里，有 80 种的存款落在这里面",
           "80 of 100 futures fall inside the band; some fall outside",
         )}</div>
       </div>
@@ -1244,10 +1244,10 @@ function renderAgeDelta(bundle: PlanBundle, profile: ProfileData): string {
   const okDeltaStr = `${okDelta >= 0 ? "+" : ""}${okDelta}`;
   const payoutStr = currency.format(Math.abs(payoutDelta));
   const gapWarn = altMinLiquid < 0
-    ? t(` — <span class="warn">最差现金缺口 ${currency.format(Math.abs(altMinLiquid))}</span>`, ` — <span class="warn">worst cash gap ${currency.format(Math.abs(altMinLiquid))}</span>`)
+    ? t(`，<span class="warn">最坏的情况下会缺 ${currency.format(Math.abs(altMinLiquid))}</span>`, ` — <span class="warn">worst cash gap ${currency.format(Math.abs(altMinLiquid))}</span>`)
     : "";
   return `<div class="rp-futures-delta">${t(
-    `改到 ${candidateAge} 岁开始领：<b>${altFut.okOf100}/100</b> 个未来够用（${okDeltaStr}），每月${payoutDelta >= 0 ? "多" : "少"} <b>${payoutStr}</b>${gapWarn}`,
+    `改成 ${candidateAge} 岁开始领：<b>${altFut.okOf100}/100</b> 种情况钱够用（${okDeltaStr}），每个月${payoutDelta >= 0 ? "多领" : "少领"} <b>${payoutStr}</b>${gapWarn}`,
     `Start at ${candidateAge} instead: <b>${altFut.okOf100}/100</b> futures last (${okDeltaStr}), <b>${payoutStr}</b> ${payoutDelta >= 0 ? "more" : "less"}/mo${gapWarn}`,
   )}</div>`;
 }
@@ -1263,10 +1263,10 @@ function renderLockDelta(bundle: PlanBundle, profile: ProfileData, maxLock: numb
   const okDelta = altFut.okOf100 - bundle.futures.okOf100;
   const payoutDelta = Math.round(altResult.cpfInitialPayout - bundle.result.cpfInitialPayout);
   const okDeltaStr = `${okDelta >= 0 ? "+" : ""}${okDelta}`;
-  const dir = candidate > current ? t("多锁", "lock") : t("少锁", "unlock");
+  const dir = candidate > current ? t("多转", "lock") : t("少转", "unlock");
   const amt = currency.format(Math.abs(candidate - current));
   return `<div class="rp-futures-delta">${t(
-    `${dir} <b>${amt}</b> 进 RA：<b>${altFut.okOf100}/100</b> 个未来够用（${okDeltaStr}），每月${payoutDelta >= 0 ? "多" : "少"} <b>${currency.format(Math.abs(payoutDelta))}</b>`,
+    `${dir} <b>${amt}</b> 进退休户头：<b>${altFut.okOf100}/100</b> 种情况钱够用（${okDeltaStr}），每个月${payoutDelta >= 0 ? "多领" : "少领"} <b>${currency.format(Math.abs(payoutDelta))}</b>`,
     `${dir} <b>${amt}</b> into RA: <b>${altFut.okOf100}/100</b> futures last (${okDeltaStr}), <b>${currency.format(Math.abs(payoutDelta))}</b> ${payoutDelta >= 0 ? "more" : "less"}/mo`,
   )}</div>`;
 }
@@ -1274,7 +1274,7 @@ function renderLockDelta(bundle: PlanBundle, profile: ProfileData, maxLock: numb
 function renderZoomRitual(cardId: string, bundle: PlanBundle, profile: ProfileData, isPlan: boolean): string {
   const currentAge = bundle.result.currentAge;
   const sex = profile.sex;
-  const who = sex === "male" ? t("先生", "men") : t("女士", "women");
+  const who = sex === "male" ? t("男性", "men") : t("女性", "women");
 
   // 外面看 — UNADJUSTED base rate (reference class before her specifics)
   const base = buildBaselineSurvival(currentAge, sex);
@@ -1283,31 +1283,31 @@ function renderZoomRitual(cardId: string, bundle: PlanBundle, profile: ProfileDa
   const s90 = survivalAt(90);
   const outside = (s85 !== null && s90 !== null)
     ? t(
-        `100 个像您一样的${who}（${currentAge} 岁）：约 <b>${Math.round(s85 * 100)}</b> 个活过 85，<b>${Math.round(s90 * 100)}</b> 个活过 90。`,
+        `100 个和你同龄的${who}（${currentAge} 岁）当中，大约 <b>${Math.round(s85 * 100)}</b> 个会活过 85 岁，<b>${Math.round(s90 * 100)}</b> 个会活过 90 岁。`,
         `Of 100 ${who} like you (age ${currentAge}): about <b>${Math.round(s85 * 100)}</b> live past 85, <b>${Math.round(s90 * 100)}</b> past 90.`,
       )
-    : t("基于新加坡同龄人的存活率。", "Based on Singapore peers' survival rates.");
+    : t("根据新加坡同龄人的寿命统计。", "Based on Singapore peers' survival rates.");
 
   // 里面看 — named nudges from the SAME fields computeRiskMultiplier reads (direction only)
   const nudges: Array<{ label: string; dir: "up" | "down" }> = [];
-  if (profile.smoking === "current") nudges.push({ label: t("现在吸烟", "current smoker"), dir: "up" });
-  else if (profile.smoking === "former") nudges.push({ label: t("曾经吸烟", "former smoker"), dir: "up" });
-  if (profile.alcohol === "heavy") nudges.push({ label: t("大量饮酒", "heavy drinking"), dir: "up" });
-  if (profile.selfRatedHealth === "poor") nudges.push({ label: t("自评健康差", "self-rated poor health"), dir: "up" });
-  else if (profile.selfRatedHealth === "good") nudges.push({ label: t("自评健康良好", "self-rated good health"), dir: "down" });
+  if (profile.smoking === "current") nudges.push({ label: t("现在有抽烟", "current smoker"), dir: "up" });
+  else if (profile.smoking === "former") nudges.push({ label: t("以前抽过烟", "former smoker"), dir: "up" });
+  if (profile.alcohol === "heavy") nudges.push({ label: t("酒喝得多", "heavy drinking"), dir: "up" });
+  if (profile.selfRatedHealth === "poor") nudges.push({ label: t("自己觉得健康不好", "self-rated poor health"), dir: "up" });
+  else if (profile.selfRatedHealth === "good") nudges.push({ label: t("自己觉得健康不错", "self-rated good health"), dir: "down" });
   if (profile.frailty === "frail") nudges.push({ label: t("身体虚弱", "frail"), dir: "up" });
-  else if (profile.frailty === "prefrail") nudges.push({ label: t("偏虚弱", "pre-frail"), dir: "up" });
-  if (profile.mobility !== "independent") nudges.push({ label: t("行动需协助", "mobility needs help"), dir: "up" });
-  if (profile.cognition !== "normal") nudges.push({ label: t("认知有状况", "cognition affected"), dir: "up" });
+  else if (profile.frailty === "prefrail") nudges.push({ label: t("身体有点弱", "pre-frail"), dir: "up" });
+  if (profile.mobility !== "independent") nudges.push({ label: t("走动需要人帮忙", "mobility needs help"), dir: "up" });
+  if (profile.cognition !== "normal") nudges.push({ label: t("记忆力或认知有问题", "cognition affected"), dir: "up" });
   (profile.chronicConditions || []).forEach((c) => nudges.push({ label: diseaseLabel(c), dir: "up" }));
-  (profile.priorSeriousConditions || []).forEach((c) => nudges.push({ label: `${diseaseLabel(c)}${t("（既往）", " (prior)")}`, dir: "up" }));
+  (profile.priorSeriousConditions || []).forEach((c) => nudges.push({ label: `${diseaseLabel(c)}${t("（以前得过）", " (prior)")}`, dir: "up" }));
   const iv = bundle.plan.interventions;
-  if (iv.exerciseUpgrade) nudges.push({ label: t("加强运动计划", "exercise upgrade"), dir: "down" });
+  if (iv.exerciseUpgrade) nudges.push({ label: t("打算多做运动", "exercise upgrade"), dir: "down" });
   if (iv.bpControl) nudges.push({ label: t("控制血压", "BP control"), dir: "down" });
-  if (iv.smokingCessation && profile.smoking === "current") nudges.push({ label: t("戒烟计划", "quit-smoking plan"), dir: "down" });
+  if (iv.smokingCessation && profile.smoking === "current") nudges.push({ label: t("打算戒烟", "quit-smoking plan"), dir: "down" });
   const nudgesHtml = nudges.length
-    ? nudges.map((n) => `<span class="rp-nudge ${n.dir}">${escapeHtml(n.label)} ${n.dir === "up" ? t("↑风险", "↑ risk") : t("↓风险", "↓ risk")}</span>`).join("")
-    : `<span class="rp-help">${t("暂无特别因素 — 使用新加坡平均值。", "No standout factors — using Singapore averages.")}</span>`;
+    ? nudges.map((n) => `<span class="rp-nudge ${n.dir}">${escapeHtml(n.label)} ${n.dir === "up" ? t("寿命估短一点", "↑ risk") : t("寿命估长一点", "↓ risk")}</span>`).join("")
+    : `<span class="rp-help">${t("没有特别的因素，用的是新加坡人的平均数字。", "No standout factors — using Singapore averages.")}</span>`;
 
   // 预演失败 — group the ACTUAL red futures by cause (no hardcoded empty buckets)
   const paths = bundle.futures.paths;
@@ -1318,9 +1318,9 @@ function renderZoomRitual(cardId: string, bundle: PlanBundle, profile: ProfileDa
     byCause.set(f.cause, arr);
   });
   const causeMeta: Record<string, { label: string; fix: string }> = {
-    medical: { label: t("医疗开销", "medical bills"), fix: t("检查保险与 MediShield 缺口", "review insurance & MediShield gaps") },
-    market: { label: t("市场波动", "market swings"), fix: t("保留更多现金缓冲", "keep a bigger cash buffer") },
-    longevity: { label: t("特别长寿", "living longer"), fix: t("考虑延后开始领或多锁定 RA", "defer payouts or lock more into RA") },
+    medical: { label: t("医药费", "medical bills"), fix: t("看看保险和终身健保够不够", "review insurance & MediShield gaps") },
+    market: { label: t("投资下跌", "market swings"), fix: t("多留一些现金应急", "keep a bigger cash buffer") },
+    longevity: { label: t("特别长寿", "living longer"), fix: t("可以考虑迟一点开始领，或者多转一些进退休户头", "defer payouts or lock more into RA") },
   };
   const premortemRows = [...byCause.entries()]
     .sort((a, b) => b[1].length - a[1].length)
@@ -1334,36 +1334,36 @@ function renderZoomRitual(cardId: string, bundle: PlanBundle, profile: ProfileDa
     });
   const premortemHtml = premortemRows.length
     ? premortemRows.map((r) => `<div class="rp-premortem">${t(
-        `约 <b>${r.pct}</b> / 100 个未来因<b>${r.label}</b>在 ${r.medBreach} 岁左右变紧 → ${r.fix}`,
+        `100 种情况里，大约 <b>${r.pct}</b> 种会因为<b>${r.label}</b>，在 ${r.medBreach} 岁左右存款剩下不多 → ${r.fix}`,
         `~<b>${r.pct}</b> of 100 futures tighten from <b>${r.label}</b> around age ${r.medBreach} → ${r.fix}`,
       )}</div>`).join("")
-    : `<div class="rp-help">${t("目前没有变紧的未来 — 很稳。", "No tightening futures right now — solid.")}</div>`;
+    : `<div class="rp-help">${t("目前没有钱不够用的情况，很稳。", "No tightening futures right now — solid.")}</div>`;
 
   const parked = getParkedDate(cardId);
   const commitHtml = `${isPlan
-    ? `<button type="button" class="rp-btn soft rp-rail-decide" data-rail-commit="${cardId}" data-rail-plan-final="1">${t("就这样决定", "Decide this")}</button>
+    ? `<button type="button" class="rp-btn soft rp-rail-decide" data-rail-commit="${cardId}" data-rail-plan-final="1">${t("就选这个", "Decide this")}</button>
        <div class="rp-rail-final" data-rail-final="${cardId}" hidden>
-         <span class="warn">${t("🔴 选定 30 天后不能更改。确定吗？", "🔴 Final 30 days after enrolment. Sure?")}</span>
-         <button type="button" class="rp-btn accent" data-rail-confirm="${cardId}">${t("确认", "Confirm")}</button>
+         <span class="warn">${t("🔴 加入 30 天以后就不能改了。确定吗？", "🔴 Final 30 days after enrolment. Sure?")}</span>
+         <button type="button" class="rp-btn accent" data-rail-confirm="${cardId}">${t("确定", "Confirm")}</button>
        </div>`
-    : `<button type="button" class="rp-btn soft rp-rail-decide" data-rail-commit="${cardId}">${t("就这样决定", "Decide this")}</button>`}
-    <button type="button" class="rp-btn soft" data-rail-park="${cardId}">${t("先放着", "Park for now")}</button>
-    <span class="rp-rail-parkchip" data-rail-parkchip="${cardId}" ${parked ? "" : "hidden"}>${parked ? t(`已暂放 · ${parked}`, `Parked · ${parked}`) : ""}</span>`;
+    : `<button type="button" class="rp-btn soft rp-rail-decide" data-rail-commit="${cardId}">${t("就选这个", "Decide this")}</button>`}
+    <button type="button" class="rp-btn soft" data-rail-park="${cardId}">${t("以后再说", "Park for now")}</button>
+    <span class="rp-rail-parkchip" data-rail-parkchip="${cardId}" ${parked ? "" : "hidden"}>${parked ? t(`以后再说 · ${parked}`, `Parked · ${parked}`) : ""}</span>`;
 
   return `
     <details class="rp-rail-zoom rp-inspector-details">
-      <summary><span>${t("深入看", "Look deeper")}</span></summary>
+      <summary><span>${t("看仔细一点", "Look deeper")}</span></summary>
       <div class="rp-rail-ritual">
         <div class="rp-ritual-block">
-          <div class="rp-ritual-h">${t("外面看 · 像您这样的人", "Outside view · people like you")}</div>
+          <div class="rp-ritual-h">${t("和同龄人比", "Outside view · people like you")}</div>
           <div>${outside}</div>
         </div>
         <div class="rp-ritual-block">
-          <div class="rp-ritual-h">${t("里面看 · 您的因素", "Inside view · your factors")}</div>
+          <div class="rp-ritual-h">${t("你自己的情况（会影响估计的寿命）", "Inside view · your factors")}</div>
           <div class="rp-nudge-list">${nudgesHtml}</div>
         </div>
         <div class="rp-ritual-block">
-          <div class="rp-ritual-h">${t("预演失败 · 钱会怎样变紧", "Premortem · how money tightens")}</div>
+          <div class="rp-ritual-h">${t("钱可能在什么时候不够", "Premortem · how money tightens")}</div>
           <div class="rp-premortem-list">${premortemHtml}</div>
         </div>
         <div class="rp-ritual-block rp-rail-commit">${commitHtml}</div>
@@ -1451,10 +1451,10 @@ function renderStress(analysis: DecisionAnalysis, stress: StressCheck): string {
   // The cases move the spending level the answer was worked out at.
   const spend = analysis.comparedAtSpendMonthly;
   const label = (id: StressResult["id"]): string => {
-    if (id === "spend-up") return t(`每月多花 ${Math.round(STRESS_SPEND_SHARE * 100)}%（${moneyRound(spend * (1 + STRESS_SPEND_SHARE), 50)}）`, `Spending ${Math.round(STRESS_SPEND_SHARE * 100)}% more (${moneyRound(spend * (1 + STRESS_SPEND_SHARE), 50)} a month)`);
-    if (id === "spend-down") return t(`每月少花 ${Math.round(STRESS_SPEND_SHARE * 100)}%（${moneyRound(spend * (1 - STRESS_SPEND_SHARE), 50)}）`, `Spending ${Math.round(STRESS_SPEND_SHARE * 100)}% less (${moneyRound(spend * (1 - STRESS_SPEND_SHARE), 50)} a month)`);
-    if (id === "savings-down") return t(`银行存款和投资少 ${Math.round(STRESS_SAVINGS_SHARE * 100)}%`, `Bank savings and investments ${Math.round(STRESS_SAVINGS_SHARE * 100)}% lower`);
-    if (id === "family-stops") return t("家人不再填补、不再给家用", "Family top-ups and support stop");
+    if (id === "spend-up") return t(`每个月多花 ${Math.round(STRESS_SPEND_SHARE * 100)}%（${moneyRound(spend * (1 + STRESS_SPEND_SHARE), 50)}）`, `Spending ${Math.round(STRESS_SPEND_SHARE * 100)}% more (${moneyRound(spend * (1 + STRESS_SPEND_SHARE), 50)} a month)`);
+    if (id === "spend-down") return t(`每个月少花 ${Math.round(STRESS_SPEND_SHARE * 100)}%（${moneyRound(spend * (1 - STRESS_SPEND_SHARE), 50)}）`, `Spending ${Math.round(STRESS_SPEND_SHARE * 100)}% less (${moneyRound(spend * (1 - STRESS_SPEND_SHARE), 50)} a month)`);
+    if (id === "savings-down") return t(`银行存款和投资少了 ${Math.round(STRESS_SAVINGS_SHARE * 100)}%`, `Bank savings and investments ${Math.round(STRESS_SAVINGS_SHARE * 100)}% lower`);
+    if (id === "family-stops") return t("家人不再帮忙填补公积金，也不再给家用", "Family top-ups and support stop");
     return t("实际年龄比填的大一岁", "A year older than entered");
   };
   // Each case shows its own answer in full, so nothing has to be worked out from a
@@ -1465,58 +1465,58 @@ function renderStress(analysis: DecisionAnalysis, stress: StressCheck): string {
     // which was then worked out at the level the savings can carry.
     const strained = item.lowered
       ? t(
-        `这样的开销撑不住（最多 ${item.bestOkAtSpend} / 100 个未来够用）。`,
+        `这样花的话，钱不够用（100 种情况里最多 ${item.bestOkAtSpend} 种够用）。`,
         `this spending cannot be carried (the money lasts in at most ${item.bestOkAtSpend} of 100 futures). `,
       )
       : "";
     const text = !item.option
       ? `${strained}${t("不管怎么选都一样，要先解决的是开销", "No choice of plan changes that: spending is what needs fixing first")}`
       : identical
-        ? t("答案不变", "same answer")
+        ? t("建议不变", "same answer")
         : item.lowered
-          ? `${strained}${t(`按每月 ${moneyRound(item.comparedAtSpendMonthly, 50)} 来比：`, `Compared at ${moneyRound(item.comparedAtSpendMonthly, 50)} a month: `)}${strategyLabel(item.option)}`
+          ? `${strained}${t(`如果每个月只花 ${moneyRound(item.comparedAtSpendMonthly, 50)}，建议是：`, `Compared at ${moneyRound(item.comparedAtSpendMonthly, 50)} a month: `)}${strategyLabel(item.option)}`
           : strategyLabel(item.option);
     const mark = item.lowered || !item.option ? { cls: "strained", sign: "!" } : item.moveHolds ? { cls: "same", sign: "✓" } : { cls: "moved", sign: "△" };
     return `<li class="${mark.cls}"><span class="rp-stress-mark" aria-hidden="true">${mark.sign}</span><span><b>${label(item.id)}${t("：", ": ")}</b>${text}</span></li>`;
   }).join("");
   let summary: string;
   if (results.length < stress.total) {
-    summary = `<div class="rp-stress-summary">${t(`正在检查 ${stress.total} 种情况… ${results.length} / ${stress.total}`, `Checking ${stress.total} cases… ${results.length} / ${stress.total}`)}</div>`;
+    summary = `<div class="rp-stress-summary">${t(`正在试算另外 ${stress.total} 种情况… ${results.length} / ${stress.total}`, `Checking ${stress.total} cases… ${results.length} / ${stress.total}`)}</div>`;
   } else {
     // Three parts of the answer, each marked by how many cases leave it standing.
     const n = results.length;
     const ranked = results.filter((item) => item.option !== null);
     const grade = (count: number): { cls: string; word: string } => count === n
-      ? { cls: "firm", word: t("稳", "Firm") }
+      ? { cls: "firm", word: t("很确定", "Firm") }
       : count >= n - 1 && n >= 3
-        ? { cls: "mostly", word: t("大致稳", "Mostly firm") }
-        : { cls: "open", word: t("未定", "Open") };
+        ? { cls: "mostly", word: t("大致确定", "Mostly firm") }
+        : { cls: "open", word: t("还不确定", "Open") };
     const holds = results.filter((item) => item.moveHolds).length;
     const planHolds = ranked.filter((item) => item.samePlan).length;
     const ageHolds = ranked.filter((item) => item.sameAge).length;
-    const count = (k: number) => (k === n ? t(`${n} 种情况都成立`, `holds in all ${n} cases`) : t(`${n} 种情况里 ${k} 种成立`, `holds in ${k} of ${n} cases`));
+    const count = (k: number) => (k === n ? t(`${n} 种情况下都是这样建议`, `holds in all ${n} cases`) : t(`${n} 种情况里，有 ${k} 种是这样建议`, `holds in ${k} of ${n} cases`));
     let moveText: string;
     if (base.oneOffTopup >= 1000) {
       const amounts = ranked.filter((item) => item.moveHolds).map((item) => (item.option as StrategyOption).oneOffTopup).concat(base.oneOffTopup);
       const low = Math.min(...amounts);
       const high = Math.max(...amounts);
       const range = high - low < 0.1 * base.oneOffTopup
-        ? t(`数目也差不多（约 ${money(base.oneOffTopup)}）`, `and the amount barely moves (about ${money(base.oneOffTopup)})`)
+        ? t(`数目也差不多（大约 ${money(base.oneOffTopup)}）`, `and the amount barely moves (about ${money(base.oneOffTopup)})`)
         : t(`数目在 ${money(low)} 到 ${money(high)} 之间`, `with the amount between ${money(low)} and ${money(high)}`);
-      moveText = t(`<b>现在放钱进退休户头：</b>${count(holds)}，${range}。`, `<b>Moving money into the Retirement Account now:</b> ${count(holds)}, ${range}.`);
+      moveText = t(`<b>现在转钱进退休户头：</b>${count(holds)}，${range}。`, `<b>Moving money into the Retirement Account now:</b> ${count(holds)}, ${range}.`);
     } else {
-      moveText = t(`<b>现在不必放钱：</b>${count(holds)}。`, `<b>Moving nothing in for now:</b> ${count(holds)}.`);
+      moveText = t(`<b>现在不用转钱：</b>${count(holds)}。`, `<b>Moving nothing in for now:</b> ${count(holds)}.`);
     }
     const planText = t(`<b>选${planNameLong(base.cpfPlan)}：</b>${count(planHolds)}。`, `<b>The ${planNameLong(base.cpfPlan)}:</b> ${count(planHolds)}.`);
     const ages = ranked.map((item) => (item.option as StrategyOption).payoutStartAge).concat(base.payoutStartAge);
     // For someone a year older the same wait means a start one year later in age.
     const sameWait = ranked.some((item) => (item.option as StrategyOption).payoutStartAge !== base.payoutStartAge)
-      ? t(`（实际大一岁的话，是 ${base.payoutStartAge + 1} 岁）`, ` (${base.payoutStartAge + 1} if a year older)`)
+      ? t(`（如果实际年龄大一岁，就是 ${base.payoutStartAge + 1} 岁）`, ` (${base.payoutStartAge + 1} if a year older)`)
       : "";
     const ageText = ageHolds === n
       ? t(`<b>${base.payoutStartAge} 岁开始领：</b>${count(ageHolds)}${sameWait}。`, `<b>Payouts from ${base.payoutStartAge}:</b> ${count(ageHolds)}${sameWait}.`)
       : t(
-        `<b>几岁开始领：</b>不同情况下从 ${Math.min(...ages)} 到 ${Math.max(...ages)} 岁都有。这一项现在不用定，开始领之前半年才选，到时候再回来看一次。`,
+        `<b>几岁开始领：</b>不同情况下，从 ${Math.min(...ages)} 岁到 ${Math.max(...ages)} 岁都有。这一项现在不用决定，开始领之前半年才选，到时候再回来看看。`,
         `<b>The start age:</b> anywhere from ${Math.min(...ages)} to ${Math.max(...ages)} across the cases. It does not have to be settled now: it is chosen about six months before payouts start, so look again then.`,
       );
     const part = (g: { cls: string; word: string }, text: string) => `<li><span class="rp-stress-grade ${g.cls}">${g.word}</span><span>${text}</span></li>`;
@@ -1525,29 +1525,29 @@ function renderStress(analysis: DecisionAnalysis, stress: StressCheck): string {
   const total = stress.total;
   const done = results.length >= total;
   const holdsCount = results.filter((item) => item.moveHolds).length;
-  const tried = t("每个月多花一些、少花一些、存款少两成、孩子不再给钱、年龄差一岁", "spending a bit more, spending a bit less, a fifth less in savings, the children no longer giving, being a year older");
+  const tried = t("每个月多花一点、少花一点、存款少了两成、孩子不再给家用、实际年龄大一岁", "spending a bit more, spending a bit less, a fifth less in savings, the children no longer giving, being a year older");
   const stepName = base.oneOffTopup >= 1000 ? t("现在把钱转进去", "moving the money in now") : t("现在先不转钱", "not moving money for now");
   const plain = !done
-    ? t(`正在再检查 ${total} 种情况… ${results.length} / ${total}`, `Checking ${total} more cases… ${results.length} / ${total}`)
+    ? t(`正在试算另外 ${total} 种情况… ${results.length} / ${total}`, `Checking ${total} more cases… ${results.length} / ${total}`)
     : holdsCount === total
       ? t(
-        `我们还试了几种情况：${tried}。每一种情况下，${stepName}都还是对的。`,
+        `我们也试算了另外几种情况：${tried}。不管是哪一种，${stepName}都还是对的。`,
         `We also tried a few cases: ${tried}. In every one, ${stepName} is still the right step.`,
       )
       : t(
-        `我们还试了几种情况：${tried}。${total} 种里有 ${holdsCount} 种，${stepName}还是对的。`,
+        `我们也试算了另外几种情况：${tried}。${total} 种里有 ${holdsCount} 种，${stepName}还是对的。`,
         `We also tried a few cases: ${tried}. In ${holdsCount} of ${total}, ${stepName} is still the right step.`,
       );
   // Said plainly here, not left inside the fold: a case she could not afford.
   const strainedCount = results.filter((item) => item.lowered || !item.option).length;
   const strainedNote = done && strainedCount > 0
     ? t(
-      ` 不过其中 ${strainedCount} 种情况下，现在这样的开销会撑不住，要少花一些。点开下面可以看。`,
+      `不过其中 ${strainedCount} 种情况，照现在这样花，钱会不够，要省一点。可以点开下面看。`,
       ` In ${strainedCount} of them, though, today's spending could not be kept up and would have to come down. The cases are below.`,
     )
     : "";
   return `
-    <div class="rp-block-h">${t("数字不太准的话，这个建议还对吗", "Is the advice still right if the figures are a little off")}</div>
+    <div class="rp-block-h">${t("万一数字不太准，这个建议还对吗？", "Is the advice still right if the figures are a little off")}</div>
     <p class="rp-stress-plain">${plain}${strainedNote}</p>
     ${done ? `<details class="rp-verdict-more rp-stress-detail">
       <summary>${t(`看这 ${total} 种情况`, `See the ${total} cases`)}</summary>
@@ -1575,9 +1575,9 @@ function sameStrategy(a: StrategyOption, b: StrategyOption): boolean {
 
 function strategyLabel(option: StrategyOption): string {
   const topup = option.oneOffTopup > 0
-    ? t(`，先放 ${money(option.oneOffTopup)}`, `, ${money(option.oneOffTopup)} moved in`)
-    : t("，现在不放钱", ", nothing moved in now");
-  return t(`${planNameLong(option.cpfPlan)}，${option.payoutStartAge} 岁${topup}`, `${planNameLong(option.cpfPlan)} from ${option.payoutStartAge}${topup}`);
+    ? t(`，先转 ${money(option.oneOffTopup)}`, `, ${money(option.oneOffTopup)} moved in`)
+    : t("，现在不转钱", ", nothing moved in now");
+  return t(`${planNameLong(option.cpfPlan)}，${option.payoutStartAge} 岁开始领${topup}`, `${planNameLong(option.cpfPlan)} from ${option.payoutStartAge}${topup}`);
 }
 
 function renderVerdict(profile: ProfileData, plan: PlanData, alreadyReceiving = false): string {
@@ -1587,7 +1587,7 @@ function renderVerdict(profile: ProfileData, plan: PlanData, alreadyReceiving = 
       <section class="rp-verdict" id="rp-verdict" data-receiving="1">
         <div class="rp-now-kicker">${t("现在的情况", "Where things stand")}</div>
         <div class="rp-verdict-wait">${t(
-          `您已经在领公积金终身入息（每月 ${money(profile.observedCpfPayout)}），计划和开始年龄都已经定了。还能决定的是要不要再转钱进退休户头：点开下面「想自己试试别的选择」，用「锁定多少进 RA」试试看。`,
+          `你已经在领公积金终身入息了（每个月 ${money(profile.observedCpfPayout)}），计划和开始领的年龄都定了，不能改。现在还能决定的，只有要不要再转钱进退休户头。可以点开下面的「想自己试试看？」，在「转多少进退休户头」那里试一试。`,
           `You are already receiving CPF LIFE payouts (${money(profile.observedCpfPayout)} a month), so the plan and the start age are settled. What is still open is whether to top up the Retirement Account: open “Want to try other choices?” below and use “How much to lock into RA”.`,
         )}</div>
       </section>`;
@@ -1597,8 +1597,8 @@ function renderVerdict(profile: ProfileData, plan: PlanData, alreadyReceiving = 
   if (!analysis) {
     return `
       <section class="rp-verdict rp-verdict-loading" id="rp-verdict" aria-live="polite">
-        <div class="rp-now-kicker">${t("正在算…", "Working it out…")}</div>
-        <div class="rp-verdict-wait">${t("正在把大约一百种做法一个一个算过，通常十几秒就好。", "Working through about a hundred ways of doing this, one at a time. It usually takes under twenty seconds.")}</div>
+        <div class="rp-now-kicker">${t("正在计算…", "Working it out…")}</div>
+        <div class="rp-verdict-wait">${t("正在把一百来种做法逐一算一遍，通常十几秒就好。", "Working through about a hundred ways of doing this, one at a time. It usually takes under twenty seconds.")}</div>
         <div class="rp-progress" role="progressbar" aria-label="${t("计算进度", "Progress")}"><i id="rp-verdict-bar" style="width:${Math.round((run.search.done / Math.max(1, run.search.total)) * 100)}%"></i></div>
       </section>`;
   }
@@ -1624,13 +1624,13 @@ function renderVerdict(profile: ProfileData, plan: PlanData, alreadyReceiving = 
     // failures, so the card says that and stops.
     return `
       <section class="rp-verdict" id="rp-verdict">
-        <div class="rp-now-kicker">${t("先要解决的事", "What needs fixing first")}</div>
+        <div class="rp-now-kicker">${t("要先解决的问题", "What needs fixing first")}</div>
         <div class="rp-verdict-warning">${t(
-          `照现在的存款和每月 ${moneyRound(analysis.spendNowMonthly, 50)} 的开销，不管选哪个计划，在大多数可能的将来里钱都不够用；就算每月只花 ${comparedAt} 也一样。选哪个终身入息计划改变不了这一点。请孩子先在这一页最下面「给家人」里核对存款和开销。`,
+          `以现在的存款，每个月花 ${moneyRound(analysis.spendNowMonthly, 50)} 的话，不管选哪一种计划，大多数情况下钱都不够用；就算每个月只花 ${comparedAt} 也一样。这不是选哪一种计划能解决的。请孩子先到这一页最下面的「给家人」，核对一下存款和开销的数字。`,
           `With these savings and ${moneyRound(analysis.spendNowMonthly, 50)} a month of spending, the money runs short in most futures whichever plan is chosen, and it still does at ${comparedAt} a month. The choice of CPF LIFE plan cannot change that. Ask your child to check the savings and spending under “For family” at the bottom of this page first.`,
         )}</div>
         <div class="rp-verdict-wait">${t(
-          `供参考：到 90 岁时每月入息最高的做法是「${strategyLabel(option)}」，第一个月 ${moneyRound(rec.firstPayout)}。`,
+          `供参考：到 90 岁时每月入息最高的做法是「${strategyLabel(option)}」，第一个月领 ${moneyRound(rec.firstPayout)}。`,
           `For reference, the strategy that pays the most at 90 is: ${strategyLabel(option)}, starting at ${moneyRound(rec.firstPayout)} a month.`,
         )}</div>
       </section>`;
@@ -1638,7 +1638,7 @@ function renderVerdict(profile: ProfileData, plan: PlanData, alreadyReceiving = 
   const loweredNote = !lowered
     ? ""
     : `<div class="rp-verdict-warning">${t(
-      `照现在每个月花 ${moneyRound(analysis.spendNowMonthly, 50)}，不管怎么选，100 种将来里最多只有 ${analysis.bestOkAtEnteredSpend} 种钱够用。所以下面是按每个月花 <b>${comparedAt}</b> 来算的，这是存款撑得住的开销。`,
+      `每个月花 ${moneyRound(analysis.spendNowMonthly, 50)} 的话，不管怎么选，100 种情况里最多只有 ${analysis.bestOkAtEnteredSpend} 种钱够用。所以下面改用每个月花 <b>${comparedAt}</b> 来算，这是存款负担得起的开销。`,
       `At ${moneyRound(analysis.spendNowMonthly, 50)} a month, the money lasts in at most ${analysis.bestOkAtEnteredSpend} of 100 futures whatever is chosen. So the strategies below are compared at <b>${comparedAt}</b> a month, a level the savings can carry.`,
     )}</div>`;
   const reasons: string[] = [];
@@ -1647,48 +1647,48 @@ function renderVerdict(profile: ProfileData, plan: PlanData, alreadyReceiving = 
   if (option.oneOffTopup > 0) {
     const moved = fromOa && fromCash
       ? t(
-        `把普通户头（OA，年息 2.5%）里的 <b>${moneyRound(rec.oaUsed, 1000)}</b> 转进退休户头（RA，年息 4%），再加 <b>${moneyRound(rec.cashUsed, 1000)}</b> 银行存款`,
+        `把普通户头（OA，年利率 2.5%）的 <b>${moneyRound(rec.oaUsed, 1000)}</b> 转进退休户头（RA，年利率 4%），再从银行转 <b>${moneyRound(rec.cashUsed, 1000)}</b> 进去`,
         `Move <b>${moneyRound(rec.oaUsed, 1000)}</b> from the Ordinary Account (OA, 2.5% a year) into the Retirement Account (RA, 4% a year), plus <b>${moneyRound(rec.cashUsed, 1000)}</b> from the bank`,
       )
       : fromOa
         ? t(
-          `把普通户头（OA，年息 2.5%）里的 <b>${moneyRound(rec.oaUsed, 1000)}</b> 转进退休户头（RA，年息 4%）`,
+          `把普通户头（OA，年利率 2.5%）的 <b>${moneyRound(rec.oaUsed, 1000)}</b> 转进退休户头（RA，年利率 4%）`,
           `Move <b>${moneyRound(rec.oaUsed, 1000)}</b> from the Ordinary Account (OA, 2.5% a year) into the Retirement Account (RA, 4% a year)`,
         )
         : t(
-          `从银行存款拿 <b>${moneyRound(rec.cashUsed, 1000)}</b> 放进退休户头（RA，年息 4%）`,
+          `从银行拿 <b>${moneyRound(rec.cashUsed, 1000)}</b> 转进退休户头（RA，年利率 4%）`,
           `Pay <b>${moneyRound(rec.cashUsed, 1000)}</b> from the bank into the Retirement Account (RA, 4% a year)`,
         );
     const futuresChange = rec.okOf100 > noTopup.okOf100
       ? t(
-        `钱够用的未来从 ${noTopup.okOf100} 个变成 <b>${rec.okOf100}</b> 个`,
+        `钱够用的情况从 ${noTopup.okOf100} 种增加到 <b>${rec.okOf100}</b> 种`,
         `and the money lasts in <b>${rec.okOf100}</b> futures instead of ${noTopup.okOf100}`,
       )
       : t(
-        `钱够用的未来差不多（${rec.okOf100} 个，不放是 ${noTopup.okOf100} 个），多出来的是每个月的入息`,
+        `钱够用的情况差不多（${rec.okOf100} 种，不转是 ${noTopup.okOf100} 种），多出来的是每个月的入息`,
         `and the money lasts in about as many futures (${rec.okOf100}, against ${noTopup.okOf100} without it): what it buys is the higher payout`,
       );
-    reasons.push(`<div class="rp-verdict-reason"><div class="rp-verdict-reason-h">${t("为什么要放钱进去", "Why move money in")}</div>${t(
-      `${moved}。每月入息从 ${moneyRound(noTopup.firstPayout)} 变成 <b>${moneyRound(rec.firstPayout)}</b>，领一辈子；${futuresChange}。放进去就不能拿出来，但如果走得早，还没领完的本金会还给家人。`,
+    reasons.push(`<div class="rp-verdict-reason"><div class="rp-verdict-reason-h">${t("为什么要转钱进去", "Why move money in")}</div>${t(
+      `${moved}。每月入息从 ${moneyRound(noTopup.firstPayout)} 增加到 <b>${moneyRound(rec.firstPayout)}</b>，可以领一辈子；${futuresChange}。钱转进去就不能再拿出来，不过万一人不在了，本金还没领完的部分会留给家人。`,
       `${moved}. The monthly payout goes from ${moneyRound(noTopup.firstPayout)} to <b>${moneyRound(rec.firstPayout)}</b>, for life, ${futuresChange}. Money moved in cannot come back out, but if you die early, the part not yet paid out goes to your family.`,
     )}</div>`);
   } else {
     const alt = analysis.bestWithTopup;
     const whether = !alt
       ? t(
-        "退休户头已经没有额度，或者没有多余的钱可以放，所以这一项不用决定。",
+        "退休户头已经到顶了，或者手上没有多余的钱可以转，所以这一项不用决定。",
         "There is no room left in the Retirement Account, or no spare money to move, so there is nothing to decide here.",
       )
       : alt.okOf100 < rec.okOf100
         ? t(
-          `不必。试过的做法里最好的是放 ${money(alt.option.oneOffTopup)}，钱够用的未来是 ${alt.okOf100} 个，比不放的 ${rec.okOf100} 个少。在您的情况下，钱留在手上比换成更高的入息更有用。`,
+          `不用。试过的做法里，最好的是转 ${money(alt.option.oneOffTopup)}，但钱够用的情况只有 ${alt.okOf100} 种，比不转的 ${rec.okOf100} 种还少。以你的情况，钱留在手上比换成更高的入息更有用。`,
           `No need. The best top-up tried (${money(alt.option.oneOffTopup)}) leaves the money lasting in ${alt.okOf100} futures, against ${rec.okOf100} without one. In your case money in hand does more good than a higher payout.`,
         )
         : t(
-          `不必。放钱进退休户头，并没有让更多未来够用（最好是 ${alt.okOf100} 个，不放是 ${rec.okOf100} 个），留在手上更灵活。`,
+          `不用。转钱进退休户头，并没有让钱够用的情况变多（最多 ${alt.okOf100} 种，不转是 ${rec.okOf100} 种），钱留在手上更灵活。`,
           `No need. Moving money into the Retirement Account does not make it last in more futures (${alt.okOf100} at best, against ${rec.okOf100} without), and money in hand is more flexible.`,
         );
-    reasons.push(`<div class="rp-verdict-reason"><div class="rp-verdict-reason-h">${t("要不要放钱进去", "Whether to move money in")}</div>${whether}</div>`);
+    reasons.push(`<div class="rp-verdict-reason"><div class="rp-verdict-reason-h">${t("要不要转钱进去", "Whether to move money in")}</div>${whether}</div>`);
   }
   if (twin) {
     const breach = rec.medianBreachAge;
@@ -1696,7 +1696,7 @@ function renderVerdict(profile: ProfileData, plan: PlanData, alreadyReceiving = 
     const redOf100 = 100 - rec.okOf100;
     const whyLate = breach && redOf100 > 0
       ? t(
-        `钱不够用的 ${redOf100} 个未来里，${longLife} 个是因为活得久，通常在 ${breach} 岁左右才变紧。到那时，每个月靠的就是这笔入息。`,
+        `钱不够用的 ${redOf100} 种情况里，有 ${longLife} 种是因为活得久，通常要到 ${breach} 岁左右，存款才剩下不多。到那时候，每个月靠的就是这笔入息。`,
         `Of the ${redOf100} futures where money runs short, ${longLife} are long lives, and it usually tightens around ${breach}. By then the payout is what you live on.`,
       )
       : "";
@@ -1705,34 +1705,34 @@ function renderVerdict(profile: ProfileData, plan: PlanData, alreadyReceiving = 
     if (option.cpfPlan === "escalating") {
       const safety = Math.abs(gap) <= 3
         ? t(
-          `两个计划一样稳（${rec.okOf100} 对 ${twin.okOf100} 个未来够用），差别在老了以后`,
+          `两种计划一样稳（钱够用的情况：递增计划 ${rec.okOf100} 种，标准计划 ${twin.okOf100} 种），差别在年纪大了以后`,
           `The two are equally safe (${rec.okOf100} against ${twin.okOf100} futures). The difference comes late`,
         )
         : gap > 0
           ? t(
-            `在您的情况下它也更稳（${rec.okOf100} 对 ${twin.okOf100} 个未来够用），老了以后差别更大`,
+            `以你的情况，它也比较稳（钱够用的情况：递增计划 ${rec.okOf100} 种，标准计划 ${twin.okOf100} 种），年纪大了以后差别更明显`,
             `Here it is also the safer of the two (${rec.okOf100} against ${twin.okOf100} futures), and the gap widens late`,
           )
           : t(
-            `标准计划够用的未来多一些（${twin.okOf100} 对 ${rec.okOf100} 个），但老了以后递增计划领得多`,
+            `标准计划钱够用的情况多一些（标准计划 ${twin.okOf100} 种，递增计划 ${rec.okOf100} 种），但年纪大了以后，递增计划领得比较多`,
             `The Standard plan lasts in more futures (${twin.okOf100} against ${rec.okOf100}), but the Escalating plan pays more late in life`,
           );
       reasons.push(`<div class="rp-verdict-reason"><div class="rp-verdict-reason-h">${t("为什么选递增计划", "Why the Escalating plan")}</div>${t(
-        `递增计划起步比标准计划低（${moneyRound(rec.firstPayout)} 对 ${moneyRound(twin.firstPayout)}），但每年涨 2%，跟得上物价。${safety}：到 90 岁，递增每月相当于今天的 <b>${moneyRound(rec.payoutAt90Today)}</b>，标准只有 ${moneyRound(twin.payoutAt90Today)}。${whyLate}`,
+        `递增计划一开始领得比标准计划少（${moneyRound(rec.firstPayout)}，标准计划是 ${moneyRound(twin.firstPayout)}），但每年增加 2%，跟得上物价。${safety}：到了 90 岁，递增计划每个月领的钱相当于今天的 <b>${moneyRound(rec.payoutAt90Today)}</b>，标准计划只有 ${moneyRound(twin.payoutAt90Today)}。${whyLate}`,
         `It starts lower than the Standard plan (${moneyRound(rec.firstPayout)} against ${moneyRound(twin.firstPayout)}) but rises 2% a year, which keeps pace with prices. ${safety}: at 90 the Escalating payout is worth <b>${moneyRound(rec.payoutAt90Today)}</b> of today's money, the Standard one ${moneyRound(twin.payoutAt90Today)}. ${whyLate}`,
       )}</div>`);
     } else {
       const safety = gap > 3
         ? t(
-          `在您的情况下它更稳：${rec.okOf100} 个未来够用，递增是 ${twin.okOf100} 个`,
+          `以你的情况，它比较稳：钱够用的情况有 ${rec.okOf100} 种，递增计划是 ${twin.okOf100} 种`,
           `In your case it is the safer of the two: the money lasts in ${rec.okOf100} futures against ${twin.okOf100}`,
         )
         : t(
-          `在您的情况下，递增计划刚好落在最稳的一组之外（${twin.okOf100} 个未来够用，最好的做法是 ${bestOk} 个），标准计划是 ${rec.okOf100} 个`,
+          `以你的情况，递增计划刚好没排进最稳的那一组（钱够用的情况是 ${twin.okOf100} 种，最好的做法是 ${bestOk} 种），标准计划是 ${rec.okOf100} 种`,
           `In your case the Escalating plan falls just outside the safest group (${twin.okOf100} futures, where the best strategy reaches ${bestOk}), and the Standard plan lasts in ${rec.okOf100}`,
         );
       reasons.push(`<div class="rp-verdict-reason"><div class="rp-verdict-reason-h">${t("为什么选标准计划", "Why the Standard plan")}</div>${t(
-        `标准计划每月固定 <b>${moneyRound(rec.firstPayout)}</b>，一开始比递增计划多 ${moneyRound(rec.firstPayout - twin.firstPayout)}。${safety}。代价是入息不会跟着物价涨，到 90 岁只相当于今天的 ${moneyRound(rec.payoutAt90Today)}（递增是 ${moneyRound(twin.payoutAt90Today)}）。`,
+        `标准计划每个月固定领 <b>${moneyRound(rec.firstPayout)}</b>，一开始比递增计划多 ${moneyRound(rec.firstPayout - twin.firstPayout)}。${safety}。缺点是入息不会跟着物价增加，到了 90 岁只相当于今天的 ${moneyRound(rec.payoutAt90Today)}（递增计划是 ${moneyRound(twin.payoutAt90Today)}）。`,
         `It pays a level <b>${moneyRound(rec.firstPayout)}</b> a month, ${moneyRound(rec.firstPayout - twin.firstPayout)} more than the Escalating plan at the start. ${safety}. The cost is that it does not rise with prices: at 90 it is worth ${moneyRound(rec.payoutAt90Today)} of today's money (Escalating: ${moneyRound(twin.payoutAt90Today)}).`,
       )}</div>`);
     }
@@ -1740,15 +1740,15 @@ function renderVerdict(profile: ProfileData, plan: PlanData, alreadyReceiving = 
   if (otherAge) {
     const later = otherAge.option.payoutStartAge > option.payoutStartAge;
     const inHand = rec.liquidAtStart >= 1000
-      ? { zh: `，开始领时手上还有约 ${moneyRound(rec.liquidAtStart, 1000)}`, en: `, with about ${moneyRound(rec.liquidAtStart, 1000)} still in hand when payouts begin` }
+      ? { zh: `，到开始领的时候手上还有大约 ${moneyRound(rec.liquidAtStart, 1000)}`, en: `, with about ${moneyRound(rec.liquidAtStart, 1000)} still in hand when payouts begin` }
       : { zh: "", en: "" };
     reasons.push(`<div class="rp-verdict-reason"><div class="rp-verdict-reason-h">${t("为什么是这个年龄", "Why this age")}</div>${later
       ? t(
-        `延后到 ${otherAge.option.payoutStartAge} 岁，每月会多 ${moneyRound(otherAge.firstPayout - rec.firstPayout)}，但那几年要先花自己的存款，够用的未来是 ${otherAge.okOf100} 个，没有比 ${rec.okOf100} 个多。这一项不用现在定：到 65 岁才选，之后每年还可以再看身体和存款决定。`,
+        `延后到 ${otherAge.option.payoutStartAge} 岁才领，每个月可以多领 ${moneyRound(otherAge.firstPayout - rec.firstPayout)}，可是还没开始领之前，得先花自己的存款，钱够用的情况是 ${otherAge.okOf100} 种，并不比 ${rec.okOf100} 种多。这一项现在不用决定：到 65 岁才选，之后每年还可以看身体和存款的情况再决定。`,
         `Waiting until ${otherAge.option.payoutStartAge} adds ${moneyRound(otherAge.firstPayout - rec.firstPayout)} a month, but you live on your own savings in between, and the money lasts in ${otherAge.okOf100} futures, no more than the ${rec.okOf100} here. This one need not be settled now: it is chosen at 65 and can be looked at again each year.`,
       )
       : t(
-        `比 ${otherAge.option.payoutStartAge} 岁开始，每月多 ${moneyRound(rec.firstPayout - otherAge.firstPayout)}，够用的未来是 ${rec.okOf100} 个（${otherAge.option.payoutStartAge} 岁开始是 ${otherAge.okOf100} 个）。等的那几年先花自己的存款${inHand.zh}。到 65 岁时可以再看身体和存款决定。`,
+        `比起 ${otherAge.option.payoutStartAge} 岁开始领，每个月多领 ${moneyRound(rec.firstPayout - otherAge.firstPayout)}，钱够用的情况是 ${rec.okOf100} 种（${otherAge.option.payoutStartAge} 岁开始是 ${otherAge.okOf100} 种）。还没开始领之前，先花自己的存款${inHand.zh}。到 65 岁时，可以看身体和存款的情况再决定。`,
         `Against starting at ${otherAge.option.payoutStartAge}, it pays ${moneyRound(rec.firstPayout - otherAge.firstPayout)} more a month and the money lasts in ${rec.okOf100} futures (${otherAge.okOf100} from ${otherAge.option.payoutStartAge}). You live on your own savings while waiting${inHand.en}. You can decide again at 65, by health and savings.`,
       )}</div>`);
   }
@@ -1759,7 +1759,7 @@ function renderVerdict(profile: ProfileData, plan: PlanData, alreadyReceiving = 
     const twinName = planNameLong(shorter.twin.cpfPlan);
     const recName = planNameLong(option.cpfPlan);
     changes.push(t(
-      `<b>身体比预计差：</b>${recName} ${shorter.recommendedOkOf100} 个未来够用，${twinName} ${shorter.twinOkOf100} 个。<b>比预计长寿：</b>${recName} ${longer.recommendedOkOf100} 个，${twinName} ${longer.twinOkOf100} 个。`,
+      `<b>如果身体没有想象中好：</b>钱够用的情况，${recName}有 ${shorter.recommendedOkOf100} 种，${twinName}有 ${shorter.twinOkOf100} 种。<b>如果活得比想象中久：</b>${recName}有 ${longer.recommendedOkOf100} 种，${twinName}有 ${longer.twinOkOf100} 种。`,
       `<b>Poorer health than expected:</b> ${recName} lasts in ${shorter.recommendedOkOf100} futures, ${twinName} in ${shorter.twinOkOf100}. <b>A longer life than expected:</b> ${recName} ${longer.recommendedOkOf100}, ${twinName} ${longer.twinOkOf100}.`,
     ));
   }
@@ -1767,48 +1767,48 @@ function renderVerdict(profile: ProfileData, plan: PlanData, alreadyReceiving = 
     const more = basic.estateAt75 - rec.estateAt75;
     const farBehind = basic.okOf100 < rec.okOf100 - 3;
     const late = t(
-      `它的入息不跟物价涨，85 岁后还会略减：到 90 岁相当于今天的 ${moneyRound(basic.payoutAt90Today)}（这里是 ${moneyRound(rec.payoutAt90Today)}）`,
+      `它的入息不会跟着物价增加，85 岁以后还会减少一些：到 90 岁只相当于今天的 ${moneyRound(basic.payoutAt90Today)}（建议的做法是 ${moneyRound(rec.payoutAt90Today)}）`,
       `Its payout does not rise with prices and eases down after 85: at 90 it is worth ${moneyRound(basic.payoutAt90Today)} of today's money, against ${moneyRound(rec.payoutAt90Today)} here`,
     );
     if (more > 0) {
       changes.push(farBehind
         ? t(
-          `<b>想多留给孩子：</b>基本计划在 75 岁时能多留约 ${moneyRound(more, 1000)}，但钱够用的未来只有 ${basic.okOf100} 个。`,
+          `<b>如果想多留一些给孩子：</b>选基本计划，到 75 岁时可以多留大约 ${moneyRound(more, 1000)}，但钱够用的情况只有 ${basic.okOf100} 种。`,
           `<b>Leaving more to the children:</b> the Basic plan leaves about ${moneyRound(more, 1000)} more at 75, but the money lasts in only ${basic.okOf100} futures.`,
         )
         : t(
-          `<b>想多留给孩子：</b>基本计划在 75 岁时能多留约 ${moneyRound(more, 1000)}，钱够用的未来是 ${basic.okOf100} 个（这里是 ${rec.okOf100} 个）。${late}。`,
+          `<b>如果想多留一些给孩子：</b>选基本计划，到 75 岁时可以多留大约 ${moneyRound(more, 1000)}，钱够用的情况是 ${basic.okOf100} 种（建议的做法是 ${rec.okOf100} 种）。${late}。`,
           `<b>Leaving more to the children:</b> the Basic plan leaves about ${moneyRound(more, 1000)} more at 75, and the money lasts in ${basic.okOf100} futures (${rec.okOf100} here). ${late}.`,
         ));
     } else {
       changes.push(farBehind
         ? t(
-          `<b>基本计划：</b>钱够用的未来只有 ${basic.okOf100} 个，留给家人的也没有更多。`,
+          `<b>基本计划：</b>钱够用的情况只有 ${basic.okOf100} 种，留给家人的也没有比较多。`,
           `<b>Basic plan:</b> the money lasts in only ${basic.okOf100} futures and leaves no more to the family.`,
         )
         : t(
-          `<b>基本计划：</b>钱够用的未来是 ${basic.okOf100} 个（这里是 ${rec.okOf100} 个），留给家人的没有更多。${late}。`,
+          `<b>基本计划：</b>钱够用的情况是 ${basic.okOf100} 种（建议的做法是 ${rec.okOf100} 种），留给家人的也没有比较多。${late}。`,
           `<b>Basic plan:</b> the money lasts in ${basic.okOf100} futures (${rec.okOf100} here) and leaves no more to the family. ${late}.`,
         ));
     }
   }
   changes.push(t(
-    `<b>什么都不选：</b>公积金局会在 70 岁自动让您加入标准计划，每月 ${moneyRound(analysis.doNothing.firstPayout)}，够用的未来 ${analysis.doNothing.okOf100} 个。`,
+    `<b>如果什么都不选：</b>到 70 岁，公积金局会自动让你加入标准计划，每个月领 ${moneyRound(analysis.doNothing.firstPayout)}，钱够用的情况是 ${analysis.doNothing.okOf100} 种。`,
     `<b>Choosing nothing:</b> CPF puts you on the Standard plan at 70, paying ${moneyRound(analysis.doNothing.firstPayout)} a month, and the money lasts in ${analysis.doNothing.okOf100} futures.`,
   ));
 
   const tableRows: Array<{ outcome: StrategyOutcome; tag: string }> = [];
   analysis.ranked.slice(0, Math.min(analysis.equallySafe, 5)).forEach((outcome, index) => tableRows.push({ outcome, tag: index === 0 ? t("建议", "Recommended") : t("一样稳", "As safe") }));
-  if (!tableRows.some((row) => sameStrategy(row.outcome.option, current.option))) tableRows.push({ outcome: current, tag: t("现在的设定", "Today's settings") });
+  if (!tableRows.some((row) => sameStrategy(row.outcome.option, current.option))) tableRows.push({ outcome: current, tag: t("现在的做法", "Today's settings") });
   if (!tableRows.some((row) => sameStrategy(row.outcome.option, analysis.doNothing.option))) tableRows.push({ outcome: analysis.doNothing, tag: t("什么都不选", "Choosing nothing") });
   const table = `
     <table class="rp-verdict-table">
       <thead><tr>
         <th>${t("做法", "Strategy")}</th>
-        <th>${t("够用的未来", "Futures that last")}</th>
-        <th>${t("第一个月", "First payout")}</th>
-        <th>${t("90 岁（今天的钱）", "At 90, today's money")}</th>
-        <th>${t("开始领时手上的钱", "Savings when payouts start")}</th>
+        <th>${t("钱够用（100 种里）", "Futures that last")}</th>
+        <th>${t("第一个月领", "First payout")}</th>
+        <th>${t("90 岁时（相当于今天的）", "At 90, today's money")}</th>
+        <th>${t("开始领时手上的存款", "Savings when payouts start")}</th>
       </tr></thead>
       <tbody>${tableRows.map(({ outcome, tag }) => `
         <tr>
@@ -1823,25 +1823,25 @@ function renderVerdict(profile: ProfileData, plan: PlanData, alreadyReceiving = 
   const calibrated = profile.observedCpfPayout > 0;
   const basis = !calibrated
     ? t(
-      "入息是按公积金局公布的标准计划（男性）数字估算的，女性和其他计划为估计值。在「资料与设置」填入公积金应用显示的预计入息，会更准。",
+      "入息是根据公积金局公布的标准计划（男性）数字估算的，女性和其他计划的数字是推算出来的。在「资料和设定」填上公积金 app 显示的预计入息，会更准确。",
       "Payouts are estimated from the CPF Board's published Standard plan table for men; figures for women and the other plans are estimates. Enter the payout shown in your CPF app under Profile & settings to sharpen them.",
     )
     : analysis.calibrationClamped
       ? t(
-        `您填的公积金预计入息（${money(profile.observedCpfPayout)}，${planNameLong(profile.observedCpfPlan)}）和按户头结存算出来的相差超过 25%，所以入息只调整了 25%。请核对这个数字是不是公积金应用上「65 岁起每月入息」那一项。`,
+        `你填的公积金预计入息（${money(profile.observedCpfPayout)}，${planNameLong(profile.observedCpfPlan)}）和按户头存款算出来的相差超过 25%，所以这里只调整了 25%。请核对一下，这个数字是不是公积金 app 里「65 岁起每月入息」那一项。`,
         `The CPF estimate you entered (${money(profile.observedCpfPayout)}, ${planNameLong(profile.observedCpfPlan)}) is more than 25% away from what your balances would buy, so payouts were adjusted by 25% only. Check that it is the “monthly payout from 65” figure in the CPF app.`,
       )
       : t(
-        `入息已按您在公积金应用看到的 ${money(profile.observedCpfPayout)}（${planNameLong(profile.observedCpfPlan)}）校准。`,
+        `入息已经按公积金 app 显示的 ${money(profile.observedCpfPayout)}（${planNameLong(profile.observedCpfPlan)}）调整过。`,
         `Payouts are scaled to the ${money(profile.observedCpfPayout)} (${planNameLong(profile.observedCpfPlan)}) shown in your CPF app.`,
       );
   const ongoingParts: string[] = [];
-  if (analysis.ongoing.ownAnnual > 0) ongoingParts.push(t(`您自己每年填补 ${money(analysis.ongoing.ownAnnual)}`, `your own top-up of ${money(analysis.ongoing.ownAnnual)} a year`));
+  if (analysis.ongoing.ownAnnual > 0) ongoingParts.push(t(`你自己每年填补 ${money(analysis.ongoing.ownAnnual)}`, `your own top-up of ${money(analysis.ongoing.ownAnnual)} a year`));
   if (analysis.ongoing.familyAnnual > 0) ongoingParts.push(t(`家人每年填补 ${money(analysis.ongoing.familyAnnual)}`, `the family's top-ups of ${money(analysis.ongoing.familyAnnual)} a year`));
-  if (analysis.ongoing.supportMonthly > 0) ongoingParts.push(t(`家人每月给 ${money(analysis.ongoing.supportMonthly)}`, `family support of ${money(analysis.ongoing.supportMonthly)} a month`));
+  if (analysis.ongoing.supportMonthly > 0) ongoingParts.push(t(`家人每个月给 ${money(analysis.ongoing.supportMonthly)} 家用`, `family support of ${money(analysis.ongoing.supportMonthly)} a month`));
   const ongoingNote = ongoingParts.length
     ? t(
-      `每一种做法（包括「现在不放钱」和「什么都不选」）都已经算进：${ongoingParts.join("、")}。`,
+      `每一种做法（包括「现在不转钱」和「什么都不选」）都已经把这些算进去了：${ongoingParts.join("、")}。`,
       `Every strategy here, including “nothing moved in now” and “choosing nothing”, also counts ${ongoingParts.length > 1 ? `${ongoingParts.slice(0, -1).join(", ")} and ${ongoingParts[ongoingParts.length - 1]}` : ongoingParts[0]}.`,
     )
     : "";
@@ -1851,41 +1851,41 @@ function renderVerdict(profile: ProfileData, plan: PlanData, alreadyReceiving = 
   const startWord = t(`${option.payoutStartAge} 岁起`, `from ${option.payoutStartAge}`);
   const bankLeft = Math.max(0, profile.bankCash - rec.cashUsed);
   const parts: string[] = [];
-  if (fromOa) parts.push(`<li><span class="rp-now-amount">${moneyRound(rec.oaUsed, 1000)}</span><span>${t("从公积金的普通户头转过去", "moved across from the CPF Ordinary Account")}</span></li>`);
-  if (fromCash) parts.push(`<li><span class="rp-now-amount">${moneyRound(rec.cashUsed, 1000)}</span><span>${t("从银行存进去", "paid in from the bank")}</span></li>`);
+  if (fromOa) parts.push(`<li><span class="rp-now-amount">${moneyRound(rec.oaUsed, 1000)}</span><span>${t("从公积金普通户头转过去", "moved across from the CPF Ordinary Account")}</span></li>`);
+  if (fromCash) parts.push(`<li><span class="rp-now-amount">${moneyRound(rec.cashUsed, 1000)}</span><span>${t("从银行户头转进去", "paid in from the bank")}</span></li>`);
   const howSteps: string[] = [
-    t("打开公积金手机应用（CPF Mobile），用 Singpass 登入。", "Open the CPF Mobile app and log in with Singpass."),
-    t("点 Services，再点「SA/RA Top-Up」。", "Tap Services, then “SA/RA Top-Up”."),
+    t("打开手机里的公积金 app（CPF Mobile），用 Singpass 登入。", "Open the CPF Mobile app and log in with Singpass."),
+    t("按 Services，再按「SA/RA Top-Up」。", "Tap Services, then “SA/RA Top-Up”."),
   ];
   if (fromOa) howSteps.push(t(
-    `转普通户头的钱：选 CPF Transfer（公积金转账），收款人选自己，填 ${moneyRound(rec.oaUsed, 1000)}。`,
+    `普通户头的那一笔：选 CPF Transfer（公积金转账），转给自己，填 ${moneyRound(rec.oaUsed, 1000)}。`,
     `For the Ordinary Account money: choose CPF Transfer, to yourself, and enter ${moneyRound(rec.oaUsed, 1000)}.`,
   ));
   if (fromCash) howSteps.push(t(
-    `存银行的钱：选 Cash Top-Up（现金填补），填 ${moneyRound(rec.cashUsed, 1000)}，用 PayNow QR 付款。银行应用的 PayNow 每日限额通常不够，要先调高，或者分几天存。`,
+    `银行的那一笔：选 Cash Top-Up（现金填补），填 ${moneyRound(rec.cashUsed, 1000)}，用 PayNow QR 转钱。银行 app 的 PayNow 每日限额通常不够，要先调高，或者分几天转。`,
     `For the bank money: choose Cash Top-Up, enter ${moneyRound(rec.cashUsed, 1000)} and pay by PayNow QR. The bank app's daily PayNow limit is usually too low for this: raise it first, or pay in over several days.`,
   ));
   const nowBlock = moves
     ? `
       <div class="rp-now">
-        <div class="rp-now-kicker">${t("现在要做的一件事", "The one thing to do now")}</div>
+        <div class="rp-now-kicker">${t("现在只要做一件事", "The one thing to do now")}</div>
         <h2 class="rp-now-headline">${t(
-          `把 <b>${money(option.oneOffTopup)}</b> 转进公积金的退休户头`,
+          `把 <b>${money(option.oneOffTopup)}</b> 转进公积金退休户头`,
           `Move <b>${money(option.oneOffTopup)}</b> into the CPF Retirement Account`,
         )}</h2>
         <ul class="rp-now-parts">${parts.join("")}</ul>
         ${fromCash ? `<p class="rp-now-left">${t(
-          `转了以后，银行里还有大约 <b>${moneyRound(bankLeft, 1000)}</b>，随时可以用。`,
+          `转了以后，银行里还有大约 <b>${moneyRound(bankLeft, 1000)}</b>，要用随时可以拿。`,
           `Afterwards about <b>${moneyRound(bankLeft, 1000)}</b> is still in the bank, free to use at any time.`,
         )}</p>` : ""}
-        <p class="rp-now-caution"><b>${t("先要知道：", "Know this first:")}</b>${t(
-          "钱转进去以后不能再拿出来，只能每个月领。如果走得早，还没领完的会留给家人。",
+        <p class="rp-now-caution"><b>${t("要先知道：", "Know this first:")}</b>${t(
+          "钱转进去以后就不能再拿出来，只能每个月领。万一人不在了，还没领完的钱会留给家人。",
           " money moved in cannot be taken out again. It comes back as a monthly payout. If you die early, whatever has not been paid out goes to your family.",
         )}</p>
         <details class="rp-verdict-more rp-how">
-          <summary>${t("怎么转（请孩子陪您一起做）", "How to do it (do it together with your child)")}</summary>
+          <summary>${t("怎么做（请孩子陪你一起办）", "How to do it (do it together with your child)")}</summary>
           <ol class="rp-verdict-list">${howSteps.map((item) => `<li>${item}</li>`).join("")}</ol>
-          <div class="rp-verdict-note">${t("应用里的字可能会有一点不同。", "The wording in the app may differ a little.")}</div>
+          <div class="rp-verdict-note">${t("app 里的字眼可能有点不一样。", "The wording in the app may differ a little.")}</div>
         </details>
       </div>`
     : `
@@ -1899,20 +1899,20 @@ function renderVerdict(profile: ProfileData, plan: PlanData, alreadyReceiving = 
   const gainBlock = moves
     ? `
       <div class="rp-block">
-        <div class="rp-block-h">${t(`这样做，${startWord}每个月领多少`, `What it pays each month ${startWord}`)}</div>
+        <div class="rp-block-h">${t(`这样做，${startWord}每个月可以领多少`, `What it pays each month ${startWord}`)}</div>
         <div class="rp-bars">
           <div class="rp-bar-row"><span class="rp-bar-label">${t("不转", "Without it")}</span><span class="rp-bar"><i style="width:${Math.round((noTopup.firstPayout / most) * 100)}%"></i></span><span class="rp-bar-value">${moneyRound(noTopup.firstPayout)}</span></div>
           <div class="rp-bar-row on"><span class="rp-bar-label">${t("转了", "With it")}</span><span class="rp-bar"><i style="width:${Math.round((rec.firstPayout / most) * 100)}%"></i></span><span class="rp-bar-value">${moneyRound(rec.firstPayout)}</span></div>
         </div>
         <p>${t(
-          `每个月多 <b>${moneyRound(rec.firstPayout - noTopup.firstPayout)}</b>，活多久领多久${option.cpfPlan === "escalating" ? "，之后每年再多 2%" : ""}。`,
+          `每个月多领 <b>${moneyRound(rec.firstPayout - noTopup.firstPayout)}</b>，活多久就领多久${option.cpfPlan === "escalating" ? "，以后每年还会增加 2%" : ""}。`,
           `That is <b>${moneyRound(rec.firstPayout - noTopup.firstPayout)}</b> more every month, for as long as you live${option.cpfPlan === "escalating" ? ", rising 2% each year after that" : ""}.`,
         )}</p>
       </div>`
     : `
       <div class="rp-block">
-        <div class="rp-block-h">${t(`${startWord}每个月领多少`, `What it pays each month ${startWord}`)}</div>
-        <p>${t(`大约 <b>${moneyRound(rec.firstPayout)}</b>，活多久领多久。`, `About <b>${moneyRound(rec.firstPayout)}</b>, for as long as you live.`)}</p>
+        <div class="rp-block-h">${t(`${startWord}每个月可以领多少`, `What it pays each month ${startWord}`)}</div>
+        <p>${t(`大约 <b>${moneyRound(rec.firstPayout)}</b>，活多久就领多久。`, `About <b>${moneyRound(rec.firstPayout)}</b>, for as long as you live.`)}</p>
       </div>`;
 
   // When CPF writes: about six months before the start age.
@@ -1926,13 +1926,13 @@ function renderVerdict(profile: ProfileData, plan: PlanData, alreadyReceiving = 
   const planEnglish = option.cpfPlan === "escalating" ? "Escalating Plan" : option.cpfPlan === "standard" ? "Standard Plan" : "Basic Plan";
   const laterBlock = `
       <div class="rp-block">
-        <div class="rp-block-h">${t("以后才要决定，现在不用做", "To decide later, not now")}</div>
+        <div class="rp-block-h">${t("这些以后才决定，现在不用管", "To decide later, not now")}</div>
         <ul class="rp-timeline">
           <li><b>${letterWhen}</b><span>${t(
-            `公积金局会来信，问您几岁开始领、选哪一个计划。照现在的数字，${option.payoutStartAge} 岁开始领，选「${planNameLong(option.cpfPlan)}」（${planEnglish}）。到时候先回来看一次这一页再决定。`,
+            `公积金局会寄信来，问你要几岁开始领、选哪一种计划。以现在的数字来看，建议 ${option.payoutStartAge} 岁开始领，选「${planNameLong(option.cpfPlan)}」（${planEnglish}）。到时候先回来看看这一页，再决定。`,
             `CPF will write to ask when you want payouts to start and on which plan. On today's figures, start at ${option.payoutStartAge} on the ${planNameLong(option.cpfPlan)}. Come back to this page before deciding.`,
           )}</span></li>
-          <li><b>${t("每年一次", "Once a year")}</b><span>${t("请孩子帮忙更新数字，再看一次这一页。", "Ask your child to update the figures, and read this page again.")}</span></li>
+          <li><b>${t("每年一次", "Once a year")}</b><span>${t("请孩子帮忙更新数字，再回来看看这一页。", "Ask your child to update the figures, and read this page again.")}</span></li>
         </ul>
       </div>`;
 
@@ -1943,16 +1943,16 @@ function renderVerdict(profile: ProfileData, plan: PlanData, alreadyReceiving = 
     ? ""
     : rec.medianBreachAge && rec.longLifeRedOf100 * 2 >= shortOf100
       ? t(
-        `另外 ${shortOf100} 种，多半是因为很长寿，大约 ${rec.medianBreachAge} 岁以后存款会变少。到那时，公积金每个月还是照发，按现在的物价大约 ${moneyRound(rec.payoutAt90Today)}。`,
+        `另外 ${shortOf100} 种，多半是因为很长寿，大约 ${rec.medianBreachAge} 岁以后存款会剩下不多。到那时候，公积金每个月还是照样发，大约相当于今天的 ${moneyRound(rec.payoutAt90Today)}。`,
         `In the other ${shortOf100}, mostly because of a long life, savings run low after about ${rec.medianBreachAge}. Even then CPF keeps paying every month: about ${moneyRound(rec.payoutAt90Today)} at today's prices.`,
       )
       : t(
-        `另外 ${shortOf100} 种，存款会在${rec.medianBreachAge ? `大约 ${rec.medianBreachAge} 岁` : "晚年"}变少。到那时，公积金每个月还是照发，按现在的物价大约 ${moneyRound(rec.payoutAt90Today)}。`,
+        `另外 ${shortOf100} 种，到了${rec.medianBreachAge ? `大约 ${rec.medianBreachAge} 岁` : "晚年"}，存款会剩下不多。到那时候，公积金每个月还是照样发，大约相当于今天的 ${moneyRound(rec.payoutAt90Today)}。`,
         `In the other ${shortOf100}, savings run low${rec.medianBreachAge ? ` at about ${rec.medianBreachAge}` : " late in life"}. Even then CPF keeps paying every month: about ${moneyRound(rec.payoutAt90Today)} at today's prices.`,
       );
   const safer = safe > 0 && safe < analysis.comparedAtSpendMonthly - 25
     ? `<p class="rp-tip">${t(
-      `<b>想更稳一点：</b>每个月花 ${moneyRound(safe, 50)}（现在是 ${spendWord}），就有 90 种够用。`,
+      `<b>想更稳一点的话：</b>每个月花 ${moneyRound(safe, 50)}（现在是 ${spendWord}），钱够用的情况就有 90 种。`,
       `<b>To be safer:</b> spend ${moneyRound(safe, 50)} a month instead of ${spendWord}, and the money lasts in 90 of the 100.`,
     )}</p>`
     : "";
@@ -1960,10 +1960,10 @@ function renderVerdict(profile: ProfileData, plan: PlanData, alreadyReceiving = 
       <div class="rp-block">
         <div class="rp-block-h">${t("钱够不够用到老", "Will the money last")}</div>
         ${loweredNote}
-        <div class="rp-dots" role="img" aria-label="${t(`100 种将来里 ${rec.okOf100} 种钱够用`, `The money lasts in ${rec.okOf100} of 100 futures`)}">${dots}</div>
-        <div class="rp-dots-legend"><span><i></i>${t(`钱够用：${rec.okOf100} 种`, `Lasts: ${rec.okOf100}`)}</span>${shortOf100 > 0 ? `<span><i class="tight"></i>${t(`晚年存款变少：${shortOf100} 种`, `Savings run low late: ${shortOf100}`)}</span>` : ""}</div>
+        <div class="rp-dots" role="img" aria-label="${t(`100 种情况里，${rec.okOf100} 种钱够用`, `The money lasts in ${rec.okOf100} of 100 futures`)}">${dots}</div>
+        <div class="rp-dots-legend"><span><i></i>${t(`钱一直够用：${rec.okOf100} 种情况`, `Lasts: ${rec.okOf100}`)}</span>${shortOf100 > 0 ? `<span><i class="tight"></i>${t(`晚年存款剩下不多：${shortOf100} 种情况`, `Savings run low late: ${shortOf100}`)}</span>` : ""}</div>
         <p>${t(
-          `我们算了 100 种可能的将来：活多久、物价涨多少、看病花多少，每一种都不一样。每个月花 ${spendWord} 的话，其中 <b>${rec.okOf100} 种</b>钱一直够用${applied || !moves ? "" : `（不转是 ${current.okOf100} 种）`}。`,
+          `我们算了 100 种可能的情况：活多久、物价涨多少、看病花多少，每一种都不一样。每个月花 ${spendWord} 的话，其中 <b>${rec.okOf100} 种</b>钱一直够用${applied || !moves ? "" : `（不转的话是 ${current.okOf100} 种）`}。`,
           `We worked through 100 possible futures: how long you live, how fast prices rise and what health care costs differ in each. Spending ${spendWord} a month, the money lasts all the way in <b>${rec.okOf100}</b> of them${applied || !moves ? "" : ` (${current.okOf100} without the move)`}.`,
         )}</p>
         ${whenShort ? `<p>${whenShort}</p>` : ""}
@@ -1976,23 +1976,23 @@ function renderVerdict(profile: ProfileData, plan: PlanData, alreadyReceiving = 
     [t("投资（股票、基金）", "Investments"), money(profile.marketAssets)],
     [t("公积金普通户头", "CPF Ordinary Account"), money(profile.oa)],
     [t("公积金退休户头", "CPF Retirement Account"), money(profile.ra)],
-    [t("公积金保健储蓄", "CPF MediSave"), money(profile.ma)],
-    [t("用公积金买的投资", "Investments bought with CPF"), money(profile.cpfInvestments)],
+    [t("公积金保健储蓄户头", "CPF MediSave"), money(profile.ma)],
+    [t("用公积金做的投资", "Investments bought with CPF"), money(profile.cpfInvestments)],
     [t("每个月开销", "Spending each month"), moneyRound(analysis.spendNowMonthly, 50)],
   ];
-  if (analysis.ongoing.familyAnnual > 0) figures.push([t("孩子每年填补公积金", "Children's CPF top-up each year"), money(analysis.ongoing.familyAnnual)]);
-  if (analysis.ongoing.supportMonthly > 0) figures.push([t("孩子每个月给", "From the children each month"), money(analysis.ongoing.supportMonthly)]);
+  if (analysis.ongoing.familyAnnual > 0) figures.push([t("孩子每年帮忙填补公积金", "Children's CPF top-up each year"), money(analysis.ongoing.familyAnnual)]);
+  if (analysis.ongoing.supportMonthly > 0) figures.push([t("孩子每个月给的家用", "From the children each month"), money(analysis.ongoing.supportMonthly)]);
   if (profile.observedCpfPayout > 0) figures.push([t("公积金局估计的每月入息", "CPF's own estimate of the monthly payout"), money(profile.observedCpfPayout)]);
   const glossary: Array<[string, string]> = [
-    [t("普通户头（Ordinary Account，OA）", "Ordinary Account (OA)"), t("公积金里可以用来买屋的那个户头，利息一年 2.5%。", "The CPF account that can be used for housing. It earns 2.5% a year.")],
-    [t("退休户头（Retirement Account，RA）", "Retirement Account (RA)"), t("55 岁以后有的户头，利息一年 4%。到了年龄，每个月的钱就从这里发。", "The account opened at 55. It earns 4% a year, and the monthly payouts come from it.")],
-    [t("公积金终身入息（CPF LIFE）", "CPF LIFE"), t("到了年龄，公积金局每个月发钱给您，活多久发多久。", "From the start age CPF pays you every month, for as long as you live.")],
-    [t("递增计划（Escalating Plan）", "Escalating Plan"), t("开始领得少一点，之后每年多 2%，跟得上物价。", "Starts a little lower, then rises 2% every year, which keeps up with prices.")],
-    [t("标准计划（Standard Plan）", "Standard Plan"), t("每个月领一样多，不会涨。", "Pays the same amount every month. It does not rise.")],
+    [t("普通户头（Ordinary Account，OA）", "Ordinary Account (OA)"), t("公积金里可以用来买屋子的户头，年利率 2.5%。", "The CPF account that can be used for housing. It earns 2.5% a year.")],
+    [t("退休户头（Retirement Account，RA）", "Retirement Account (RA)"), t("55 岁时开的户头，年利率 4%。到了开始领的年龄，每个月的钱就是从这里发的。", "The account opened at 55. It earns 4% a year, and the monthly payouts come from it.")],
+    [t("公积金终身入息（CPF LIFE）", "CPF LIFE"), t("到了开始领的年龄，公积金局每个月发钱给你，活多久就发多久。", "From the start age CPF pays you every month, for as long as you live.")],
+    [t("递增计划（Escalating Plan）", "Escalating Plan"), t("一开始领得少一点，以后每年增加 2%，跟得上物价。", "Starts a little lower, then rises 2% every year, which keeps up with prices.")],
+    [t("标准计划（Standard Plan）", "Standard Plan"), t("每个月领的钱都一样，不会增加。", "Pays the same amount every month. It does not rise.")],
   ];
   const applyControl = applied
-    ? `<span class="rp-verdict-applied">${t("下面「自己试试」的图已经是建议的做法", "The try-it picture below already uses the advice")}</span>`
-    : `<button type="button" class="rp-btn soft" id="rp-verdict-apply">${t("套用建议", "Use the advice")}</button>`;
+    ? `<span class="rp-verdict-applied">${t("下面「想自己试试看？」的图，已经是照建议的做法画的", "The try-it picture below already uses the advice")}</span>`
+    : `<button type="button" class="rp-btn soft" id="rp-verdict-apply">${t("用建议的做法", "Use the advice")}</button>`;
 
   return `
     <section class="rp-verdict rp-letter" id="rp-verdict" data-apply="${escapeAttr(applyControl)}">
@@ -2006,28 +2006,28 @@ function renderVerdict(profile: ProfileData, plan: PlanData, alreadyReceiving = 
         <div class="rp-verdict-reasons">${reasons.join("")}</div>
       </details>
       <details class="rp-verdict-more">
-        <summary>${t("这些词是什么意思", "What the words mean")}</summary>
+        <summary>${t("这些名词是什么意思", "What the words mean")}</summary>
         <dl class="rp-glossary">${glossary.map(([term, meaning]) => `<dt>${term}</dt><dd>${meaning}</dd>`).join("")}</dl>
       </details>
       <details class="rp-verdict-more" id="rp-figures-fold">
         <summary>${t("这一页用了哪些数字", "The figures this page used")}</summary>
         <dl class="rp-figures">${figures.map(([label, value]) => `<dt>${label}</dt><dd>${value}</dd>`).join("")}</dl>
-        <div class="rp-verdict-note">${t("数字不对，或者已经变了？请孩子在这一页最下面「给家人」里改，建议会跟着重新算。", "Wrong, or out of date? Ask your child to change them under “For family” at the bottom of this page. The advice is worked out again.")}</div>
+        <div class="rp-verdict-note">${t("数字不对，或者已经不一样了？请孩子到这一页最下面的「给家人」里改，建议会重新算过。", "Wrong, or out of date? Ask your child to change them under “For family” at the bottom of this page. The advice is worked out again.")}</div>
       </details>
       <details class="rp-verdict-more">
         <summary>${t("详细比较（给家人看）", "Detailed comparison (for family)")}</summary>
         <ul class="rp-verdict-list">${changes.map((item) => `<li>${item}</li>`).join("")}</ul>
         <div class="rp-verdict-tablewrap">${table}</div>
         <div class="rp-verdict-note">${t(
-          `共比较了 ${analysis.ranked.length} 种做法。「一样稳」是指够用的未来相差不超过 3 个，模拟分不出高下。在一样稳的做法里，选 90 岁时每月入息最高的。`,
+          `我们一共比较了 ${analysis.ranked.length} 种做法。「一样稳」是指钱够用的情况相差不超过 3 种，差不多一样好。一样稳的做法当中，选的是 90 岁时每月入息最高的那一种。`,
           `${analysis.ranked.length} strategies were compared. “As safe” means within 3 futures of the best, which the simulation cannot tell apart. Among those, the one with the highest payout at 90 is chosen.`,
         )}</div>
         <div class="rp-verdict-note">${ongoingNote} ${basis} ${t(
-          `假设物价每年涨 ${Math.round(SPENDING_INFLATION * 100)}%，银行存款年息 ${Math.round(CASH_YIELD * 100)}%。`,
+          `假设物价每年上涨 ${Math.round(SPENDING_INFLATION * 100)}%，银行存款年利率 ${Math.round(CASH_YIELD * 100)}%。`,
           `Assumes prices rise ${Math.round(SPENDING_INFLATION * 100)}% a year and bank savings earn ${Math.round(CASH_YIELD * 100)}%.`,
         )}</div>
       </details>
-      <div class="rp-verdict-note">${t("这是按上面的数字估算的，不是公积金局的报价。", "This is an estimate from the figures above, not a quotation from the CPF Board.")}</div>
+      <div class="rp-verdict-note">${t("这是根据上面的数字估算的，不是公积金局给的数字。", "This is an estimate from the figures above, not a quotation from the CPF Board.")}</div>
     </section>`;
 }
 
@@ -2048,7 +2048,7 @@ function bindVerdict(): void {
     plan.oneOffTopup = option.oneOffTopup;
     plan.topupSource = "oa-first";
     syncActivePlanConstraints(state);
-    showToast("success", t("已套用 · 随时可以再调", "Applied. Change it any time."));
+    showToast("success", t("已经照建议设好了，随时可以再改", "Applied. Change it any time."));
     await persist();
   });
 }
@@ -2072,16 +2072,16 @@ function renderDecisionRail(bundle: PlanBundle, profile: ProfileData): string {
   const dest = life ? DEFAULT_DESTINATION_COSTS[life.key] : undefined;
   const destZh = life ? (DESTINATION_LABELS_ZH[life.key] ?? dest?.label ?? "") : "";
   const lifeSub = life && dest
-    ? t(`约 ${life.trips.toFixed(1)} 次 ${dest.duration} 天 ${destZh} 之旅/年`, `~${life.trips.toFixed(1)}× ${dest.duration}-day ${dest.label} trip/yr`)
+    ? t(`大约等于每年去${destZh} ${life.trips.toFixed(1)} 趟，每趟 ${dest.duration} 天`, `~${life.trips.toFixed(1)}× ${dest.duration}-day ${dest.label} trip/yr`)
     : "";
 
   return `
-    <section class="rp-decision-rail" aria-label="${t("决定区", "Decisions")}">
+    <section class="rp-decision-rail" aria-label="${t("要决定的事", "Decisions")}">
       <div class="rp-rail-grid">
         <div class="rp-rail-card">
           <div class="rp-rail-card-head">
             <div class="rp-rail-card-title">${t("几岁开始领", "When to start")}</div>
-            <span class="rp-rail-xn">⟂ ${t("与「锁定多少」联动", "linked to “how much to lock”")}</span>
+            <span class="rp-rail-xn">↔ ${t("和「转多少进退休户头」互相影响", "linked to “how much to lock”")}</span>
           </div>
           <div class="rp-rail-value"><b id="rp-futures-age">${plan.payoutStartAge}</b> ${t("岁", "yrs")}</div>
           <input type="range" min="65" max="70" step="1" value="${plan.payoutStartAge}" id="rp-futures-age-slider" data-plan-field="plan.payoutStartAge">
@@ -2091,24 +2091,24 @@ function renderDecisionRail(bundle: PlanBundle, profile: ProfileData): string {
         </div>
         <div class="rp-rail-card">
           <div class="rp-rail-card-head">
-            <div class="rp-rail-card-title">${t("选哪个计划", "Which plan")}</div>
-            <span class="rp-rail-xn">⟂ ${t("与「每月生活费」联动", "linked to “monthly spend”")}</span>
+            <div class="rp-rail-card-title">${t("选哪一种计划", "Which plan")}</div>
+            <span class="rp-rail-xn">↔ ${t("和「每个月开销」互相影响", "linked to “monthly spend”")}</span>
           </div>
           <div class="rp-rail-tiles">${planTiles}</div>
-          <div class="rp-rail-lock-note">🔒 ${t("选定 30 天内可改，之后定死 — 一道门。", "Changeable for 30 days after enrolment, then final — a one-way door.")}</div>
+          <div class="rp-rail-lock-note">🔒 ${t("加入后 30 天内可以改，过后就不能改了。", "Changeable for 30 days after enrolment, then final — a one-way door.")}</div>
           ${renderZoomRitual("plan", bundle, profile, true)}
         </div>
         <div class="rp-rail-card">
           <div class="rp-rail-card-head">
-            <div class="rp-rail-card-title">${t("锁定多少进 RA", "How much to lock into RA")}</div>
-            <span class="rp-rail-xn">⟂ ${t("与「几岁开始领」联动", "linked to “when to start”")}</span>
+            <div class="rp-rail-card-title">${t("转多少进退休户头", "How much to lock into RA")}</div>
+            <span class="rp-rail-xn">↔ ${t("和「几岁开始领」互相影响", "linked to “when to start”")}</span>
           </div>
           <div class="rp-rail-value"><b>${currency.format(plan.oneOffTopup || 0)}</b></div>
           <input type="range" min="0" max="${Math.max(10000, maxLock)}" step="10000" value="${Math.min(plan.oneOffTopup || 0, maxLock)}" data-plan-field="plan.oneOffTopup" ${maxLock <= 0 ? "disabled" : ""}>
           <div class="rp-rail-range-ends"><span>$0</span><span>${currency.format(maxLock)}</span></div>
           ${maxLock > 0
             ? renderLockDelta(bundle, profile, maxLock)
-            : `<div class="rp-help">${t("暂无可锁定空间（ERS 已满或现金不足）。", "No room to lock right now (ERS full or low cash).")}</div>`}
+            : `<div class="rp-help">${t("现在没办法再转了（退休户头已经到顶，或者现金不够）。", "No room to lock right now (ERS full or low cash).")}</div>`}
           <div class="rp-rail-lock-note">${plan.topupSource === "cash"
             ? t("只用银行存款。", "Bank savings only.")
             : t("先用普通户头（OA）的钱，不够再用银行存款。", "Ordinary Account (OA) money first, then bank savings.")}</div>
@@ -2116,8 +2116,8 @@ function renderDecisionRail(bundle: PlanBundle, profile: ProfileData): string {
         </div>
         <div class="rp-rail-card">
           <div class="rp-rail-card-head">
-            <div class="rp-rail-card-title">${t("每月生活费", "Monthly spending")}</div>
-            <span class="rp-rail-xn">⟂ ${t("与「选哪个计划」联动", "linked to “which plan”")}</span>
+            <div class="rp-rail-card-title">${t("每个月开销", "Monthly spending")}</div>
+            <span class="rp-rail-xn">↔ ${t("和「选哪一种计划」互相影响", "linked to “which plan”")}</span>
           </div>
           <div class="rp-rail-value"><b>${currency.format(profile.basicSpendMonthly)}</b> /${t("月", "mo")}</div>
           <input type="range" min="800" max="6000" step="100" value="${Math.min(6000, Math.max(800, profile.basicSpendMonthly))}" data-profile-field="profile.basicSpendMonthly">
@@ -2147,10 +2147,10 @@ function bindDecisionRail(bundle: PlanBundle, profile: ProfileData): void {
       if (final) final.hidden = false;
       return;
     }
-    showToast("success", t("已记录 · 随时可改", "Noted — change anytime"));
+    showToast("success", t("记下了，随时可以改", "Noted — change anytime"));
   }));
   app.querySelectorAll<HTMLButtonElement>("[data-rail-confirm]").forEach((btn) => btn.addEventListener("click", () => {
-    showToast("success", t("已记录 · 选定 30 天后不能更改", "Noted — final 30 days after enrolment"));
+    showToast("success", t("记下了。加入 30 天以后就不能改", "Noted — final 30 days after enrolment"));
     const final = app.querySelector<HTMLElement>(`[data-rail-final="${btn.dataset.railConfirm}"]`);
     if (final) final.hidden = true;
   }));
@@ -2162,9 +2162,9 @@ function bindDecisionRail(bundle: PlanBundle, profile: ProfileData): void {
     const chip = app.querySelector<HTMLElement>(`[data-rail-parkchip="${id}"]`);
     if (chip) {
       chip.hidden = false;
-      chip.textContent = t(`已暂放 · ${iso}`, `Parked · ${iso}`);
+      chip.textContent = t(`以后再说 · ${iso}`, `Parked · ${iso}`);
     }
-    showToast("info", t("已先放着 · 之后再回来看", "Parked — revisit later"));
+    showToast("info", t("好，以后再回来看", "Parked — revisit later"));
   }));
 }
 
@@ -2204,16 +2204,16 @@ function renderInsuranceReviewAlert(profileRecord: ProfileRecord, bundle: PlanBu
   if (!usingPublicBaseline || age < 55) return "";
   const conditions = profile.chronicConditions.length
     ? profile.chronicConditions.map((c) => diseaseLabel(c)).join("、")
-    : t("您目前的健康状况", "your current health profile");
+    : t("你目前的健康状况", "your current health profile");
   return `
     <div class="rp-alert rp-alert-warning rp-insurance-review-card">
-      <strong>${t("保险检视刻不容缓", "Insurance review is urgent")}</strong>
+      <strong>${t("保险要尽快检查一下", "Insurance review is urgent")}</strong>
       <div>${t(
-        `${age} 岁、有「${escapeHtml(conditions)}」、且只选了公积金公共基础住院保障，未来一次住院仍可能留下不小的现金账单。目前模型估计在重大冲击前每年自付约 ${currency.format(first.medicalCash)}。`,
+        `${age} 岁、有「${escapeHtml(conditions)}」，而且只有最基本的住院保障，以后住一次院，还是可能要自己付一大笔钱。目前估计，在没有大病的年份，每年要自己付大约 ${currency.format(first.medicalCash)}。`,
         `At age ${age}, with ${escapeHtml(conditions)} and only public-baseline hospital coverage selected, a future hospitalisation could still leave meaningful cash bills. The current model estimates about ${currency.format(first.medicalCash)}/year out of pocket before any major shock.`,
       )}</div>
-      <div><strong>${t("下一步该做什么：", "What to do Monday morning:")}</strong> ${t(
-        "向保险顾问或保险公司询问：现在还能买哪些综合健保计划（Integrated Shield）、有哪些除外条款、以及在下个生日前的年保费是多少。",
+      <div><strong>${t("接下来要做的：", "What to do Monday morning:")}</strong> ${t(
+        "问问保险经纪或保险公司：现在还能买哪些综合健保计划（Integrated Shield Plan）、有哪些不受保的项目，还有在下一个生日之前投保，一年的保费是多少。",
         "Ask an insurance adviser or provider what Integrated Shield coverage is still available, what exclusions apply, and what the annual premium would be before your next birthday.",
       )}</div>
     </div>
@@ -2225,13 +2225,13 @@ function renderAiQuickActions(profileRecord: ProfileRecord, plan: PlanData, bund
   return `
     <div class="rp-ai-cta-strip">
       <div class="rp-ai-cta-copy">
-        <strong>${t("在 AI 里打开您的计划", "Open your plan in AI")}</strong>
-        <div class="rp-card-subtitle">${t("会预先载入您当前的计划状态，方便您立刻提问。", "Your current plan state will be preloaded so you can ask a real question immediately.")}</div>
+        <strong>${t("用 AI 打开你的计划", "Open your plan in AI")}</strong>
+        <div class="rp-card-subtitle">${t("会先把你现在的计划带过去，可以马上发问。", "Your current plan state will be preloaded so you can ask a real question immediately.")}</div>
       </div>
       <div class="rp-flex">
         <button class="rp-btn accent" data-ai-open="claude">${t("用 Claude 打开", "Open your plan in Claude")}</button>
         <button class="rp-btn soft" data-ai-open="chatgpt">${t("用 ChatGPT 打开", "Open your plan in ChatGPT")}</button>
-        <button class="rp-btn soft" data-copy-text="${escapeAttr(familyPrompt)}">${t("复制家人简报", "Copy family brief")}</button>
+        <button class="rp-btn soft" data-copy-text="${escapeAttr(familyPrompt)}">${t("复制给家人的摘要", "Copy family brief")}</button>
       </div>
     </div>
   `;
