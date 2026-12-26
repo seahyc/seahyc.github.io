@@ -123,6 +123,8 @@ jobs:
           cp -R .build/hand-walk/dist-public/. public/making/hand-walk/
           mkdir -p public/making/walking-meditation
           cp projects-src/walking-meditation/index.html public/making/walking-meditation/index.html
+          mkdir -p public/making/grunt-guess
+          cp projects-src/grunt-guess/index.html public/making/grunt-guess/index.html
           rsync -a --exclude index.html public/projects/retirement-planning/ public/making/retirement-planning/
       - name: Publish Forest Crew milestone releases
         run: node scripts/publish-forest-crew.mjs publish public

@@ -102,6 +102,10 @@ walking = output("/making/walking-meditation/")
 if walking.exists() and "Walking Meditation (Caṅkama)" not in walking.read_text():
     errors.append("/making/walking-meditation/: canonical route does not contain the deployed game")
 
+grunt = output("/making/grunt-guess/")
+if grunt.exists() and "data-screen=\"setup\"" not in grunt.read_text():
+    errors.append("/making/grunt-guess/: canonical route does not contain the deployed game")
+
 forest_crew = output("/making/forest-crew-grove-01/")
 if forest_crew.exists():
     forest_crew_html = forest_crew.read_text()

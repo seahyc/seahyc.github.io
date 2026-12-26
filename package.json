@@ -18,7 +18,8 @@
     "verify:reno-private-api": "node worker/reno-private-api/test.mjs",
     "verify:reno-atmosphere": "node projects-src/reno-atmosphere/verify.mjs",
     "verify:bishan-ridges-atmosphere": "node projects-src/reno-atmosphere/verify.mjs --public",
-    "verify:reno-twin": "node projects-src/reno-twin/verify.mjs"
+    "verify:reno-twin": "node projects-src/reno-twin/verify.mjs",
+    "verify:grunt-guess": "node projects-src/grunt-guess/verify.mjs"
   },
   "devDependencies": {
     "@types/react": "^19.2.2",
