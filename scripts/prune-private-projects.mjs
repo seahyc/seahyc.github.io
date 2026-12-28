@@ -54,4 +54,20 @@ for (const urlPath of [...privateUrls, ...unlistedUrls]) {
 }
 await writeFile(sitemapPath, sitemap);
 
-console.log(`pruned ${privateUrls.length} private project route(s)`);
+// Feeds list every page, so hidden projects have to be taken out of each one.
+const hiddenRoutes = [...privateUrls, ...unlistedUrls];
+let prunedFeedItems = 0;
+for (const filename of await readdir(publicDir, { recursive: true })) {
+  if (path.basename(filename) !== "index.xml") continue;
+  const feedPath = path.join(publicDir, filename);
+  const feed = await readFile(feedPath, "utf8");
+  const kept = feed.replace(/<item>[\s\S]*?<\/item>\s*/g, (item) => {
+    const link = item.match(/<link>\s*([^<]*?)\s*<\/link>/)?.[1];
+    if (!link || !hiddenRoutes.some((route) => new URL(link).pathname === route)) return item;
+    prunedFeedItems += 1;
+    return "";
+  });
+  if (kept !== feed) await writeFile(feedPath, kept);
+}
+
+console.log(`pruned ${privateUrls.length} private project route(s) and ${prunedFeedItems} hidden feed item(s)`);
