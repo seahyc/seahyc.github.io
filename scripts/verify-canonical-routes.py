@@ -103,8 +103,12 @@ if walking.exists() and "Walking Meditation (Caṅkama)" not in walking.read_tex
     errors.append("/making/walking-meditation/: canonical route does not contain the deployed game")
 
 savages = output("/making/sonnets-with-savages/")
-if savages.exists() and "data-screen=\"setup\"" not in savages.read_text():
+if savages.exists() and 'src="cave.js"' not in savages.read_text():
     errors.append("/making/sonnets-with-savages/: canonical route does not contain the deployed game")
+
+savages_party = output("/making/sonnets-with-savages/party/")
+if savages_party.exists() and "data-screen=\"setup\"" not in savages_party.read_text():
+    errors.append("/making/sonnets-with-savages/party/: canonical route does not contain the deployed game")
 
 forest_crew = output("/making/forest-crew-grove-01/")
 if forest_crew.exists():
