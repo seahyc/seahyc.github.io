@@ -29,3 +29,6 @@ research-dossiers/**/*.png
 research-dossiers/**/*.jpg
 research-dossiers/**/*.webp
 research-dossiers/**/*.mp4
+
+# wrangler local state (holds the machine's network location)
+.wrangler/
