@@ -32,3 +32,6 @@ research-dossiers/**/*.mp4
 
 # wrangler local state (holds the machine's network location)
 .wrangler/
+
+# Rebus local test screenshots
+projects-src/rebus/.shots/
