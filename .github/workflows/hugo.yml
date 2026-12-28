@@ -124,8 +124,7 @@ jobs:
           mkdir -p public/making/walking-meditation
           cp projects-src/walking-meditation/index.html public/making/walking-meditation/index.html
           mkdir -p public/making/sonnets-with-savages
-          cp projects-src/sonnets-with-savages/{index.html,cards.js,caveman.js,qr.js,game.js} public/making/sonnets-with-savages/
-          cp -r projects-src/sonnets-with-savages/solo public/making/sonnets-with-savages/
+          cp -r projects-src/sonnets-with-savages/{index.html,cave.js,brain.js,clips,party,solo} public/making/sonnets-with-savages/
           rsync -a --exclude index.html public/projects/retirement-planning/ public/making/retirement-planning/
       - name: Publish Forest Crew milestone releases
         run: node scripts/publish-forest-crew.mjs publish public

@@ -15,7 +15,7 @@ const KEY = "grunt-and-guess:v1";
 
 const server = http.createServer((request, response) => {
   const name = new URL(request.url, "http://x").pathname.slice(1) || "index.html";
-  const file = path.join(here, path.basename(name));
+  const file = path.join(here, "party", path.basename(name));
   if (!existsSync(file)) return response.writeHead(404).end();
   response.writeHead(200, { "content-type": name.endsWith(".js") ? "text/javascript" : "text/html" });
   createReadStream(file).pipe(response);
