@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <title>Sonnets with Savages</title>
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="description" content="Talk to a caveman in words of one syllable. He guesses, then he makes you guess.">
+<meta name="description" content="Talk to a caveman in words of one syllable. He guesses, then he makes you guess. All by voice.">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Ctext y='52' font-size='52'%3E%F0%9F%8D%96%3C/text%3E%3C/svg%3E">
 <script>
   // Room links made before the party game moved into party/.
@@ -13,12 +13,26 @@
 <style>
   * { box-sizing: border-box; margin: 0; }
   html, body { height: 100%; background: #fff; color: #3a2415; font-family: ui-rounded, "Avenir Next", "Trebuchet MS", system-ui, sans-serif; }
-  main { min-height: 100dvh; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1.5vh; padding: 52px 16px 56px; text-align: center; }
-  #card { height: clamp(76px, 12vh, 100px); display: flex; flex-direction: column; justify-content: flex-end; flex: none; cursor: pointer; border: 0; background: none; color: inherit; font: inherit; }
-  #card b { display: block; font-size: clamp(30px, 6vh, 52px); letter-spacing: .04em; text-transform: uppercase; }
-  #card span { display: block; font-size: 15px; color: #a08670; }
-  #card .got { text-decoration: line-through; opacity: .35; }
-  #stage { position: relative; flex: none; height: clamp(190px, calc(100dvh - 445px), min(132vw, 640px)); aspect-ratio: 540 / 806; cursor: pointer; border: 0; background: none; padding: 0; }
+  main { min-height: 100dvh; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1.1vh; padding: 44px 16px 52px; text-align: center; }
+  #clock { display: flex; align-items: center; gap: 10px; width: min(420px, 100%); flex: none; font-size: 13px; font-weight: 700; color: #a08670; visibility: hidden; }
+  #clock i { flex: 1; height: 8px; border-radius: 4px; background: #f0e8e0; overflow: hidden; }
+  #sand { display: block; height: 100%; width: 100%; background: #d9822b; transition: width .2s linear; }
+  #time { font-size: 26px; min-width: 2ch; text-align: right; color: #3a2415; font-variant-numeric: tabular-nums; }
+  #clock.low { color: #c8371f; } #clock.low #time { color: #c8371f; } #clock.low #sand { background: #c8371f; }
+  /* One card, both answers: the word for 1 on top, the phrase for 3 under it. */
+  #cardbox { height: 120px; width: min(340px, 100%); flex: none; }
+  #card { width: 100%; height: 100%; display: flex; flex-direction: column; cursor: pointer; padding: 0; overflow: hidden; border: 3px solid #5a3a22; border-radius: 22px 18px 24px 16px; background: #fbf3e4; color: #3a2415; font: inherit; box-shadow: 0 4px 0 #e6d6bd; }
+  #card[hidden] { display: none; }
+  #card .row { flex: 1; display: flex; align-items: center; justify-content: center; gap: 12px; padding: 0 16px; position: relative; }
+  #card .row + .row { border-top: 2px dashed #c9ab86; }
+  #card i { position: absolute; left: 12px; width: 30px; height: 30px; border-radius: 50%; display: grid; place-items: center; font-style: normal; font-weight: 800; color: #fbf3e4; background: #8a6a4c; }
+  #card b { font-size: 25px; line-height: 1.05; text-transform: uppercase; letter-spacing: .03em; padding: 0 34px; }
+  #card .three i { background: #5a3a22; }
+  #card.held .one, #card.got1 .one, #card.got3 .row { background: #dcebc8; }
+  #card.held .one i, #card.got1 .one i, #card.got3 i { background: #4f8a34; }
+  #card.oops { border-color: #c8371f; background: #fbe6e1; } #card.oops b { text-decoration: line-through; opacity: .5; }
+  #card.total b { font-size: 34px; } #card small { font-size: 14px; color: #8a6a4c; }
+  #stage { position: relative; flex: none; height: clamp(170px, calc(100dvh - 486px), min(132vw, 640px)); aspect-ratio: 540 / 806; cursor: pointer; border: 0; background: none; padding: 0; }
   /* The soft edge hides where a club or a spark leaves the video frame. */
   #stage video, #stage img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; opacity: 0;
     -webkit-mask-image: linear-gradient(90deg, transparent, #000 7%, #000 93%, transparent), linear-gradient(transparent, #000 4%, #000 96%, transparent);
@@ -28,30 +42,32 @@
   #stage .in { opacity: 1; z-index: 2; transition: opacity .18s linear; }
   @starting-style { #stage .in { opacity: 0; } }
   #stage:focus-visible, a:focus-visible, button:focus-visible { outline: 3px solid #d9822b; outline-offset: 3px; border-radius: 12px; }
-  #line { height: 3.9em; flex: none; overflow: hidden; display: flex; flex-wrap: wrap; align-content: center; justify-content: center; column-gap: .28em; max-width: 720px; font-size: clamp(20px, 3.4vh, 28px); line-height: 1.3; font-weight: 700; }
-  #line .bad { color: #c8371f; text-decoration: line-through; }
-  #hint { height: 40px; flex: none; max-width: 460px; font-size: 14px; color: #a08670; }
-  #meter { display: flex; align-items: center; justify-content: center; gap: 8px; height: 34px; flex: none; max-width: 520px; font-size: 12px; line-height: 1.3; color: #a08670; }
+  #line { height: 2.6em; flex: none; overflow: hidden; display: flex; align-items: center; justify-content: center; max-width: 640px; font-size: clamp(18px, 3vh, 25px); line-height: 1.25; font-weight: 700; }
+  #you { height: 18px; flex: none; max-width: 640px; overflow: hidden; white-space: nowrap; font-size: 14px; color: #3a2415; }
+  #hint { height: 36px; flex: none; max-width: 460px; font-size: 13px; color: #a08670; }
+  #meter { display: flex; align-items: center; justify-content: center; gap: 8px; height: 30px; flex: none; max-width: 520px; font-size: 12px; line-height: 1.3; color: #a08670; }
   #meter[hidden] { display: flex; visibility: hidden; }
   #meter i { flex: none; width: 72px; height: 6px; border-radius: 3px; background: #f0e8e0; overflow: hidden; }
   #level { display: block; width: 0; height: 100%; background: #6fa04b; transition: width .06s linear; }
   #mic { border: 0; background: none; padding: 0; font: inherit; color: inherit; text-align: left; cursor: pointer; }
   #meter.bad { color: #c8371f; font-weight: 700; }
   .corner { position: fixed; font-size: 16px; font-weight: 700; color: #a08670; font-variant-numeric: tabular-nums; }
-  #score { top: 16px; left: 18px; } #time { top: 16px; right: 18px; }
+  #score { top: 14px; left: 18px; } #tally { top: 14px; right: 18px; font-size: 13px; }
   .links { position: fixed; bottom: 16px; left: 0; right: 0; display: flex; gap: 22px; justify-content: center; font-size: 14px; }
   .links a, .links button { color: #a08670; background: none; border: 0; font: inherit; cursor: pointer; text-decoration: underline; text-underline-offset: 3px; }
 </style>
 </head>
 <body>
   <div class="corner" id="score"></div>
-  <div class="corner" id="time"></div>
+  <div class="corner" id="tally"></div>
   <main>
-    <button id="card" type="button" title="Skip this card"></button>
+    <div id="clock"><span id="turn"></span><i aria-hidden="true"><b id="sand"></b></i><span id="time">90</span></div>
+    <div id="cardbox"><button id="card" type="button" hidden></button></div>
     <button id="stage" type="button" aria-label="Talk to the caveman">
       <img class="on" src="clips/poster.jpg" alt="A small bearded cartoon caveman holding a wooden club">
     </button>
     <p id="line" aria-live="polite">Me sleep. Tap me.</p>
+    <p id="you"></p>
     <p id="hint"></p>
     <div id="meter" hidden><i aria-hidden="true"><b id="level"></b></i><button type="button" id="mic" aria-live="polite"></button></div>
   </main>
@@ -59,7 +75,7 @@
     <a href="party/">play with friends</a>
     <button type="button" id="mute">sound on</button>
   </nav>
-  <script src="party/cards.js"></script>
+  <script src="deck.js"></script>
   <script type="module" src="cave.js"></script>
 </body>
 </html>
