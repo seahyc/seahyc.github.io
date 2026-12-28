@@ -10,7 +10,7 @@ let muted = false;
 try { muted = localStorage.getItem('sws-muted') === '1'; } catch {}
 
 /* ---------- The caveman: one video per mood ---------- */
-const CLIPS = { idle: true, think: true, talk: true, happy: false, greet: false, bonk: false, lose: false }; // value: loops
+const CLIPS = { idle: true, think: true, talk: true, happy: false, bonk: false, lose: false }; // value: loops
 const videos = {};
 for (const [name, loop] of Object.entries(CLIPS)) {
   const v = Object.assign(document.createElement('video'), { src: `clips/${name}.mp4`, loop, preload: 'auto', playsInline: true, muted: true });
@@ -18,17 +18,23 @@ for (const [name, loop] of Object.entries(CLIPS)) {
   stage.append(v);
   videos[name] = v;
 }
-let current = null, base = 'idle';
+let current = null, base = 'idle', fading = 0;
 
 function mood(name) {
   const v = videos[name];
   if (v === current && !v.ended) return;
   current = v;
   v.currentTime = 0;
-  v.muted = muted || !['greet', 'bonk', 'lose'].includes(name);
+  v.muted = muted || !['bonk', 'lose'].includes(name);
   const show = () => {
     if (v !== current) return;
-    for (const el of stage.children) { el.classList.toggle('on', el === v); if (el !== v && el.pause) el.pause(); }
+    // Fade the new pose in over the old one, then drop the old one.
+    for (const el of stage.children) el.classList.remove('in');
+    v.classList.add('in');
+    clearTimeout(fading);
+    fading = setTimeout(() => {
+      for (const el of stage.children) { el.classList.toggle('on', el === v); el.classList.remove('in'); if (el !== v) el.pause?.(); }
+    }, 200);
   };
   v.play().then(show, () => { v.muted = true; v.play().then(show, () => {}); });
 }
@@ -51,17 +57,17 @@ window.caveModels = loaded;
 
 function startWorker() {
   worker = new Worker('brain.js', { type: 'module' });
-  let part = '';
+  let most = 0;
   worker.onmessage = ({ data }) => {
     if (data.type === 'done') {
       const job = jobs.get(data.id);
       jobs.delete(data.id);
       if (job) data.error ? job.reject(new Error(data.error)) : job.resolve(data.result);
     } else if (data.type === 'stage') {
-      part = data.text;
-      hintEl.textContent = `waking his ${part}…`;
+      hintEl.textContent = `waking his ${data.text}…`;
     } else if (data.type === 'progress') {
-      hintEl.textContent = `waking his ${part}… ${(data.got / 1e9).toFixed(2)} of ${(data.all / 1e9).toFixed(2)} GB`;
+      most = Math.max(most, data.got);
+      hintEl.textContent = `waking… ${(most / 1e9).toFixed(1)} of about ${big ? '5.8' : '3.7'} GB`;
     } else if (data.type === 'model') {
       loaded[data.part] = data.name;
     }
@@ -70,24 +76,26 @@ function startWorker() {
 }
 
 /* ---------- His voice ---------- */
-let audio = null, speaking = 0, source = null;
-async function say(text) {
+let audio = null, speaking = 0, sounding = 0, source = null; // sounding: his voice is in the air right now
+async function say(text, { face = true } = {}) {
   if (muted || !text) return;
   const token = game.round;
   speaking++;
   try {
     const out = await ask('say', { text });
     if (token !== game.round) return;
-    if (!out) return await systemSay(text);
+    if (!out) { sounding++; try { return await systemSay(text); } finally { sounding--; } }
     const buffer = audio.createBuffer(1, out.audio.length, out.rate);
     buffer.copyToChannel(out.audio, 0);
     source = audio.createBufferSource();
     source.buffer = buffer;
     source.connect(audio.destination);
     const back = base;
-    settle('talk');
-    await new Promise((done) => { source.onended = done; source.start(); });
-    if (base === 'talk') settle(back);
+    if (face) settle('talk');
+    sounding++;
+    try { await new Promise((done) => { source.onended = done; source.start(); setTimeout(done, buffer.duration * 1000 + 1500); }); }
+    finally { sounding--; }
+    if (face && base === 'talk') settle(back);
   } catch (e) { console.warn('voice failed', e); }
   finally { speaking--; }
 }
@@ -103,44 +111,157 @@ function systemSay(text) {
 }
 
 /* ---------- Your voice: cut at each pause, transcribed locally ---------- */
-async function listen() {
-  const stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true } });
-  const ctx = new AudioContext({ sampleRate: 16000 });
-  const tap = 'registerProcessor("tap", class extends AudioWorkletProcessor { process(i) { if (i[0][0]) this.port.postMessage(i[0][0].slice()); return true; } });';
-  await ctx.audioWorklet.addModule(URL.createObjectURL(new Blob([tap], { type: 'text/javascript' })));
-  const node = new AudioWorkletNode(ctx, 'tap');
-  ctx.createMediaStreamSource(stream).connect(node);
-  let floor = 0.005, chunks = [], lead = [], quiet = 0, talking = false;
-  node.port.onmessage = ({ data }) => {
-    // Deaf while he makes noise, so he never hears himself.
-    if (speaking || (current && !current.muted) || !game.running || game.paused) { chunks = []; lead = []; talking = false; return; }
-    let sum = 0;
-    for (const s of data) sum += s * s;
-    const level = Math.sqrt(sum / data.length);
-    const loud = level > Math.max(0.012, floor * 3);
-    if (!talking) {
-      floor = floor * 0.98 + Math.min(level, 0.05) * 0.02;
-      lead.push(data);
-      if (lead.length > 40) lead.shift(); // 0.32 s kept from before the first sound
-      if (loud) { talking = true; chunks = lead; lead = []; quiet = 0; }
-      return;
+const meterEl = $('meter'), levelEl = $('level'), micEl = $('mic');
+const mic = { state: 'off', label: '', inputs: 0, peak: 0, clips: 0, heard: '' };
+window.caveMic = mic; // for tests and bug reports
+const TROUBLE = {
+  asking: 'tap “Allow” on the microphone question by the address bar',
+  blocked: 'me can’t hear: mic is blocked. Allow it by the address bar, then click here',
+  system: 'me can’t hear: your computer blocks the mic. Mac: System Settings › Privacy › Microphone',
+  none: 'me find no microphone. Plug one in and click here, or just type',
+  failed: 'the mic would not start. Close other apps using it, then click here',
+};
+const WORKLET = 'registerProcessor("tap", class extends AudioWorkletProcessor { process(i) { if (i[0][0]) this.port.postMessage(i[0][0].slice()); return true; } });';
+
+let ears = null, stream = null, source16 = null, note = '', noteTimer = 0;
+function showMic() {
+  meterEl.hidden = mic.state === 'off';
+  meterEl.classList.toggle('bad', mic.state in TROUBLE || mic.state === 'silent');
+  let text = TROUBLE[mic.state];
+  if (mic.state === 'silent') text = `me hear no sound from ${mic.label}. Speak up, check its volume${mic.inputs > 1 ? ', or click to switch mic' : ''}`;
+  if (mic.state === 'on') text = note || (state === 'waking' ? 'mic good · me still waking, wait' : `${mic.label}${mic.inputs > 1 ? ' · change' : ''}`);
+  if (micEl.textContent !== (text || '')) micEl.textContent = text || '';
+}
+function micNote(text, ms = 4000) {
+  note = text; showMic();
+  clearTimeout(noteTimer);
+  noteTimer = setTimeout(() => { note = ''; showMic(); }, ms);
+}
+function micState(name) { mic.state = name; showMic(); }
+
+// Must be started by a tap, or the browser keeps the audio context asleep.
+let opening = 0;
+async function openMic(id) {
+  const turn = ++opening;
+  try { id ??= localStorage.getItem('sws-mic') || undefined; } catch {}
+  try {
+    if (!ears) {
+      ears = new AudioContext({ sampleRate: 16000 });
+      const ready = ears.audioWorklet.addModule(URL.createObjectURL(new Blob([WORKLET], { type: 'text/javascript' })));
+      ears.ready = ready.then(() => {
+        const node = new AudioWorkletNode(ears, 'tap');
+        node.port.onmessage = ({ data }) => hearing(data);
+        node.connect(ears.destination); // silent; keeps the node running everywhere
+        return node;
+      });
     }
-    chunks.push(data);
-    quiet = loud ? 0 : quiet + data.length;
-    if (quiet < 16000 * 0.6 && chunks.length < 1000) return;
-    const clip = new Float32Array(chunks.length * data.length);
-    chunks.forEach((c, i) => clip.set(c, i * data.length));
-    chunks = []; talking = false;
-    heard(clip);
-  };
+    ears.resume();
+    const asking = setTimeout(() => { if (turn === opening) micState('asking'); }, 700);
+    const want = { echoCancellation: true, noiseSuppression: true, autoGainControl: true };
+    let next;
+    try {
+      next = await navigator.mediaDevices.getUserMedia({ audio: id ? { ...want, deviceId: { exact: id } } : want })
+        .catch((e) => { if (!id || e.name === 'NotAllowedError') throw e; return navigator.mediaDevices.getUserMedia({ audio: want }); });
+    } finally { clearTimeout(asking); }
+    const node = await ears.ready;
+    if (turn !== opening) return next.getTracks().forEach((t) => t.stop());
+    stream?.getTracks().forEach((t) => t.stop());
+    source16?.disconnect();
+    stream = next;
+    source16 = ears.createMediaStreamSource(stream);
+    source16.connect(node);
+    const track = stream.getAudioTracks()[0];
+    mic.label = track.label.replace(/\s*\(.*\)$/, '') || 'your mic';
+    track.onended = () => openMic('');
+    mic.peak = 0; opened = performance.now(); floor = 0.002;
+    const all = await navigator.mediaDevices.enumerateDevices();
+    mic.inputs = all.filter((d) => d.kind === 'audioinput' && d.deviceId !== 'default' && d.deviceId !== 'communications').length;
+    micState('on');
+  } catch (e) {
+    console.warn('no microphone', e);
+    if (turn !== opening) return;
+    micState(e.name === 'NotAllowedError' || e.name === 'SecurityError' ? (/system/i.test(e.message) ? 'system' : 'blocked') : e.name === 'NotFoundError' ? 'none' : 'failed');
+  }
+}
+micEl.onclick = async () => {
+  micEl.blur();
+  if (mic.state !== 'on' && mic.state !== 'silent') return openMic('');
+  const inputs = (await navigator.mediaDevices.enumerateDevices()).filter((d) => d.kind === 'audioinput' && d.deviceId !== 'default' && d.deviceId !== 'communications');
+  if (inputs.length < 2) return;
+  const using = stream.getAudioTracks()[0].getSettings().deviceId;
+  let at = inputs.findIndex((d) => d.deviceId === using);
+  if (at < 0) at = inputs.findIndex((d) => d.label && stream.getAudioTracks()[0].label.includes(d.label));
+  const id = inputs[(at + 1) % inputs.length].deviceId;
+  try { localStorage.setItem('sws-mic', id); } catch {}
+  openMic(id);
+};
+
+const RATE = 16000;
+// A sleeping audio context sends nothing at all; any tap or key wakes it.
+for (const type of ['pointerdown', 'keydown']) addEventListener(type, () => { ears?.resume(); audio?.resume(); });
+setInterval(() => { if (mic.state === 'on' && !frame && performance.now() - opened > 7000) micState('silent'); }, 1000);
+let floor = 0.002, chunks = [], lead = [], quiet = 0, loud = 0, talking = false, frame = 0, opened = 0, shown = 0;
+function forget() { chunks = []; lead = []; if (talking) ear(false); talking = false; }
+function finish() {
+  const got = chunks, heardFor = loud;
+  forget();
+  if (heardFor < 12) return; // under a tenth of a second of sound: a click or a knock
+  const clip = new Float32Array(got.reduce((n, c) => n + c.length, 0));
+  let at = 0, top = 0;
+  for (const c of got) { clip.set(c, at); at += c.length; }
+  for (const v of clip) top = Math.max(top, Math.abs(v));
+  const gain = Math.min(30, 0.9 / (top || 1)); // bring quiet speech up to full size
+  for (let i = 0; i < clip.length; i++) clip[i] *= gain;
+  mic.clips++;
+  heard(clip);
+}
+function hearing(data) {
+  let sum = 0;
+  for (const s of data) sum += s * s;
+  const level = Math.sqrt(sum / data.length);
+  shown = Math.max(level, shown * 0.85);
+  mic.peak = Math.max(mic.peak, level);
+  if (++frame % 4 === 0) levelEl.style.width = `${Math.max(0, Math.min(100, (20 * Math.log10(shown + 1e-6) + 62) * 2.1))}%`;
+  // A live microphone is never this still for this long.
+  if (mic.state === 'on' && mic.peak < 0.001 && performance.now() - opened > 7000) micState('silent');
+  if (mic.state === 'silent' && level >= 0.001) micState('on');
+  if (!game.running || game.paused) return forget();
+  // Deaf only while sound really comes out of him, so he never hears himself.
+  if (sounding || (current && !current.muted && !current.paused && !current.ended)) {
+    if (talking) finish(); else lead = []; // keep what you said before he cut in
+    if (mic.state === 'on' && note !== 'me talk · wait') micNote('me talk · wait', 900);
+    return;
+  }
+  const on = Math.max(0.004, floor * 3);
+  if (!talking) {
+    floor = floor * 0.98 + Math.min(level, 0.05) * 0.02;
+    lead.push(data);
+    if (lead.length > 40) lead.shift(); // 0.32 s kept from before the first sound
+    if (level > on) { talking = true; chunks = lead; lead = []; quiet = 0; loud = 1; ear(true); }
+    return;
+  }
+  chunks.push(data);
+  if (level > on * 0.7) { quiet = 0; loud++; }
+  else quiet += data.length;
+  if (chunks.length >= 1000) { floor = level; return finish(); } // eight seconds: a noisy room, or a long talker
+  if (quiet >= RATE * 0.6) finish();
+}
+
+let beforeEar = null;
+function ear(open) {
+  if (open) { beforeEar ??= hintEl.textContent; hintEl.textContent = 'me hear you…'; }
+  else if (beforeEar !== null) { if (hintEl.textContent === 'me hear you…') hintEl.textContent = beforeEar; beforeEar = null; }
 }
 
 async function heard(clip) {
   const token = game.round;
   try {
     const text = await ask('hear', { audio: clip });
-    if (token === game.round) utterance(text);
-  } catch (e) { console.warn('did not catch that', e); }
+    mic.heard = text;
+    if (token !== game.round) return;
+    micNote(words(text).length ? `me hear: “${text.trim().slice(0, 60)}”` : 'me no catch that. Say more loud');
+    utterance(text);
+  } catch (e) { console.warn('did not catch that', e); micNote('me ear broke on that one. Say again'); }
 }
 
 /* ---------- One syllable ---------- */
@@ -208,14 +329,14 @@ async function correct(found) {
   setTimeout(() => { if (game.round === round) nextRound(); }, 1900);
 }
 
-function lose(reason) {
+function lose(reason, hit = true) {
   const round = ++game.round;
   hush();
   cardEl.innerHTML = `<b class="got">${game.card.top}</b><span>${game.card.bottom}</span>`;
   lineEl.textContent = reason;
   settle('idle');
-  mood('lose');
-  setTimeout(() => { if (game.round === round) nextRound(); }, 3200);
+  if (hit) mood('lose');
+  setTimeout(() => { if (game.round === round) nextRound(); }, hit ? 3300 : 1600);
 }
 
 // You give clues; he guesses once he has two good words.
@@ -229,7 +350,7 @@ function clue(text) {
     if (ok) game.clues.push(word);
     else broke = word;
   }
-  lineEl.innerHTML = game.said.slice(-14).join(' ');
+  lineEl.innerHTML = game.said.slice(-10).map((w) => `<span>${w}</span>`).join('');
   if (broke) {
     game.score -= 0.5;
     showScore();
@@ -262,7 +383,7 @@ async function guess() {
     if (!answer) return;
     lineEl.textContent = `Me think… ${answer}?`;
     const hit = match(answer);
-    if (hit) { say(`Me think, ${hit.word}!`); return correct(hit); }
+    if (hit) { correct(hit); return say(`Yes! ${hit.word}!`, { face: false }); }
     game.tried.push(answer);
     game.said = [];
     await say(`Me think, ${answer}?`);
@@ -297,8 +418,8 @@ async function giveClues(wrongGuess) {
     // He plays fair: drop anything that would break the rules before you see it.
     const fresh = words(reply.replace(/<[^>]*>/g, ' ')).filter((w) => oneSyllable(w) && !banned.some((b) => b.length > 2 ? w.includes(b) : w === b) && !game.clues.includes(w)).slice(0, 8);
     game.clues.push(...fresh);
-    if (!game.clues.length) return lose('Me no have words.');
-    lineEl.textContent = game.clues.slice(-10).join(' · ');
+    if (!game.clues.length) return lose('Me no have words.', false);
+    lineEl.textContent = game.clues.slice(-8).join(' · ');
     game.thinking = false;
     await say((fresh.length ? fresh : game.clues).join('. ') + '.');
   } catch (e) { broken(e); }
@@ -339,7 +460,7 @@ function end() {
   hintEl.textContent = '';
   $('time').textContent = $('score').textContent = '';
   settle('idle');
-  mood('lose');
+  mood('happy');
 }
 
 function begin() {
@@ -350,7 +471,7 @@ function begin() {
 
 function broken(e) {
   console.error(e);
-  hintEl.textContent = `something broke: ${e.message.slice(0, 120)}`;
+  hintEl.textContent = 'something broke · reload the page';
 }
 
 let state = 'asleep';
@@ -365,33 +486,39 @@ async function tapCaveman() {
   }
   audio ||= new AudioContext();
   audio.resume();
-  mood('greet');
+  ears?.resume();
+  mood('talk');
   if (phone || !navigator.gpu) {
     lineEl.textContent = phone ? 'My brain too big for phone.' : 'Me need Chrome on a computer.';
-    hintEl.textContent = 'play with friends works here ↓';
+    hintEl.textContent = phone ? 'me can’t hear you on a phone: solo needs a computer · play with friends works here ↓' : 'me can’t hear you in this browser: use Chrome or Dia on a computer';
     return;
   }
   state = 'waking';
+  settle('think');
   lineEl.textContent = 'Me wake up…';
+  hintEl.textContent = 'the first time is a big download';
+  openMic(); // asked now, while your tap still counts; the download carries on either way
   try {
     navigator.storage?.persist?.();
     startWorker();
     await ask('load', { big });
-    hintEl.textContent = 'allow the microphone, or just type';
-    try { await listen(); } catch (e) { console.warn('no microphone', e); }
+    settle('idle');
     state = 'awake';
     lineEl.textContent = 'Me up! Tap me, we play.';
-    hintEl.textContent = 'you give one-syllable clues, then he does';
+    hintEl.textContent = 'you give one-syllable clues, then he does · or type, then Enter';
+    showMic();
     say('Me up! We play!');
   } catch (e) {
     state = 'asleep';
     worker?.terminate();
+    console.error(e);
+    settle('idle');
     lineEl.textContent = 'Me no wake. Tap to try more.';
-    broken(e);
+    hintEl.textContent = 'the download or your graphics chip failed · check the internet, then tap him';
   }
 }
 stage.onclick = tapCaveman;
-cardEl.onclick = () => { cardEl.blur(); if (game.running && !game.paused) lose('Skip. Next!'); };
+cardEl.onclick = () => { cardEl.blur(); if (game.running && !game.paused) lose('Skip. Next!', false); };
 
 // Typing works as speaking does, for noisy rooms and computers with no microphone.
 let typed = '';
